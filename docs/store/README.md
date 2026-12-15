@@ -2,7 +2,7 @@
 
 ## 更新原条目
 
-从 [GitHub Releases](https://github.com/ceastld/omnitrigger-browser/releases) 下载 0.1.7 或更新版本的扩展 ZIP，文件名以 `OmniTrigger-Browser-Extension-` 开头。核对[开发者后台](https://chrome.google.com/webstore/devconsole)中是否已有同名条目。已有条目时只更新原条目。
+从 [GitHub Releases](https://github.com/ceastld/omnitrigger-browser/releases) 下载 0.1.8 或更新版本的扩展 ZIP，文件名以 `OmniTrigger-Browser-Extension-` 开头。核对[开发者后台](https://chrome.google.com/webstore/devconsole)中是否已有同名条目。已有条目时只更新原条目。
 
 商店 ID 为 `ocebifdpabhodfndkajodapkkacfapcc`，须与 [extension/identity.json](../../extension/identity.json) 一致。修复下架条目时，按[发布说明](../RELEASING.md#下架条目的修复)在原条目处理并检查草稿版本。
 
@@ -13,13 +13,13 @@
 
 ## 商店描述
 
-用 Windows 上的本机动作控制 Chrome。通过 OmniTrigger Browser，你可以在本机应用中查找书签、打开当前网页、切换标签页，或按需要整理标签组和窗口。
+在普通网页打开扩展弹窗，就能查看网页标题、域名和所属标签组，点击「在无痕窗口打开当前页」即可保留原标签并重新打开网址。这个入口无需安装本机连接器。通过 OmniTrigger Browser，你可以在本机应用中查找书签、打开当前网页、切换标签页，或按需要整理标签组和窗口。
 
 请先安装并启动 OmniTrigger 的浏览器连接器，再打开扩展弹窗确认已连接。如果同时使用多个 Chrome 配置，可以分别命名，方便在本机应用中选择。随时可以在弹窗中暂停或恢复连接。
 
 扩展支持新建无痕窗口。需要复用已有无痕窗口时，可在 Chrome 的扩展详情中单独开启无痕访问。开启后，连接的本机程序也可以读取无痕标签页的网址和标题。
 
-本扩展需要配套的 Windows 本机连接器。请只使用可信的应用和动作脚本。
+本机动作需要配套的 Windows 本机连接器。请只使用可信的应用和动作脚本。
 
 ## 用途和权限说明
 
@@ -28,8 +28,8 @@
 | 权限 | 用途 |
 | --- | --- |
 | `nativeMessaging` | 与已注册的本机连接器建立通信并返回浏览器操作结果。 |
-| `tabs` | 取得网页网址和标题，用于识别活动标签页、定位或重新打开网页。 |
-| `tabGroups` | 查找、修改和移动用户选择的标签组。 |
+| `tabs` | 通过 chrome.tabs.query 读取标题和网址，显示当前页并在无痕窗口打开。桌面快捷键还需要在没有点击扩展图标的情况下读取活动页网址，activeTab 无法覆盖这类调用。 |
+| `tabGroups` | 在弹窗中显示当前页的标签组名称，并通过本机动作查找、修改和移动标签组。 |
 | `bookmarks` | 在本机应用中浏览、搜索、打开和整理书签。 |
 | `favicon` | 为书签显示 Chrome 已缓存的网站图标。 |
 | `storage` | 保存连接偏好、配置标识、名称和会话状态。 |

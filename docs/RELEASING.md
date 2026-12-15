@@ -102,13 +102,13 @@ assertion.job_workflow_ref == 'ceastld/omnitrigger-browser/.github/workflows/chr
 
 ```powershell
 # 只核对发行包和配置，不取得 Google 令牌。
-gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.7 -f dry_run=true
+gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.8 -f dry_run=true
 # 经由自动发布使用的同一子工作流只读验证授权，跳过构建和发布。
-gh workflow run release.yml --ref main -f check_store_tag=v0.1.7
+gh workflow run release.yml --ref main -f check_store_tag=v0.1.8
 # 直接只读检查 Google 授权和目标条目，优先于 dry_run，不上传。
-gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.7 -f check_access=true
+gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.8 -f check_access=true
 # 真实上传并提交审核。
-gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.7 -f dry_run=false
+gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.8 -f dry_run=false
 ```
 
 脚本依次调用 `fetchStatus`、`upload`、`publish` 和 `fetchStatus`。同版已发布或已在审核时不重复上传。遇到更高版本、另一份待审或待发布提交时停止。请勿在自动发布期间手工替换商店草稿。上传或提交后断线时，先在开发者后台核对状态。
@@ -117,4 +117,4 @@ gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.7 -f dry_run=false
 
 ### 下架条目的修复
 
-正常发布遇到下架状态会停止。先在原条目核查违规原因，完成修复后，在受限发布环境临时设置变量 `CWS_RECOVERY_TAG` 为确切的修复标签（如 `v0.1.7`）。该版本仅在原条目已下架且公钥一致时上传修复草稿，不自动送审。上传完成后移除变量，核对后台版本、[隐私政策](https://ceastld.github.io/omnitrigger/browser-privacy/)和权限说明，再通过原条目提请审核。其他版本仍使用正常发布流程。
+正常发布遇到下架状态会停止。先在原条目核查违规原因，完成修复后，在受限发布环境临时设置变量 `CWS_RECOVERY_TAG` 为确切的修复标签（如 `v0.1.8`）。该版本仅在原条目已下架且公钥一致时上传修复草稿，不自动送审。上传完成后移除变量，核对后台版本、[隐私政策](https://ceastld.github.io/omnitrigger/browser-privacy/)和权限说明，再通过原条目提请审核。其他版本仍使用正常发布流程。

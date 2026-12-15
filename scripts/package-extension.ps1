@@ -13,7 +13,7 @@ $manifest = Get-Content -Raw -LiteralPath (Assert-LocalPackagePath (Join-Path $e
 if ($manifest.manifest_version -ne 3 -or $manifest.version -ne $version) { throw '扩展 manifest 与 Cargo 发行版本不一致。' }
 $files = [ordered]@{}
 # This explicit inventory deliberately excludes tests, source maps and local configuration.
-foreach ($name in @('manifest.json', 'identity.json', 'background.mjs', 'api-modes.mjs', 'rpc.mjs', 'popup.html', 'popup.mjs', 'popup.css')) {
+foreach ($name in @('manifest.json', 'identity.json', 'background.mjs', 'api-modes.mjs', 'rpc.mjs', 'popup.html', 'popup.mjs', 'popup.css', 'current-tab.mjs')) {
     $files[$name] = Join-Path $extensionRoot $name
 }
 foreach ($size in '16', '32', '48', '128') {

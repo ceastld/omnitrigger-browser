@@ -1,3 +1,5 @@
+import { openPrivate, previewPage } from './current-tab.mjs';
+
 const status = document.querySelector('#status');
 const state = document.querySelector('#state');
 const toggle = document.querySelector('#toggle');
@@ -35,6 +37,36 @@ document.querySelector('#incognito-settings').addEventListener('click', async ()
   }
 });
 void showIncognitoAccess();
+
+const openButton = document.querySelector('#open-private');
+const pageTitle = document.querySelector('#page-title');
+const pageSite = document.querySelector('#page-site');
+const pageResult = document.querySelector('#page-result');
+
+async function showPage() {
+  const page = await previewPage(chrome).catch(() => null);
+  if (!page?.url) {
+    pageTitle.textContent = page?.incognito ? '当前页已在无痕窗口中' : '请在普通 HTTP 或 HTTPS 网页中使用';
+    return;
+  }
+  pageTitle.textContent = page.title;
+  pageSite.textContent = [page.host, page.group].filter(Boolean).join(' · ');
+  openButton.disabled = false;
+  openButton.addEventListener('click', async () => {
+    openButton.disabled = true;
+    const result = await openPrivate(chrome, page).catch(() => 'failed');
+    const outcomes = {
+      created: '已新建无痕窗口。',
+      reused: '已在已有无痕窗口打开。',
+      requested: '已发出打开请求，请查看无痕窗口。',
+      unfocused: '已打开标签页，请切换到无痕窗口。',
+      changed: '页面或窗口已变化，请重新打开弹窗。',
+      failed: '无法确认结果，请检查无痕窗口及浏览器策略。',
+    };
+    showFeedback(pageResult, outcomes[result], result === 'failed' || result === 'changed');
+  }, { once: true });
+}
+void showPage();
 
 const connectionViews = {
   connected: ['已连接', 'ClipHost 和 OmniTrigger 可以使用此浏览器。'],

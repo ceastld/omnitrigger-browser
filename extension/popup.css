@@ -203,6 +203,7 @@ button:disabled { opacity: .6; cursor: default; }
 #toggle { border-color: var(--state-line); }
 
 .connection:has([data-state="disabled"]) #toggle:not(:disabled),
+#open-private:not(:disabled),
 #save:not(:disabled) {
   border-color: var(--accent-strong);
   background: var(--accent-strong);
@@ -210,6 +211,7 @@ button:disabled { opacity: .6; cursor: default; }
 }
 
 .connection:has([data-state="disabled"]) #toggle:not(:disabled):hover,
+#open-private:not(:disabled):hover,
 #save:not(:disabled):hover {
   filter: brightness(.92);
 }
@@ -218,6 +220,12 @@ button:disabled { opacity: .6; cursor: default; }
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+.current { margin-top: 11px; padding: 12px; }
+#page-title { font-weight: 650; }
+#page-title, #page-site { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#page-site:not(:empty) { margin-top: 2px; }
+#open-private { width: 100%; min-height: 34px; margin-top: 10px; font-size: 13px; }
 
 .panels {
   display: grid;
