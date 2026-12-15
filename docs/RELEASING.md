@@ -64,7 +64,7 @@ https://github.com/ceastld/omnitrigger-browser/releases/download/v0.1.0/release-
 ### 一次性设置
 
 1. 在 [Chrome 开发者后台](https://chrome.google.com/webstore/devconsole)核对条目。Google 的 [v2 API](https://developer.chrome.com/docs/webstore/using-api) 只能更新已有条目。首次需要在后台上传 ZIP，填写商店资料、隐私和分发设置，并完成首次发布。图标、截图、文案和权限说明见[商店资料](store/README.md)。
-2. 在“软件包”核对条目 ID 和公钥。发布脚本按 `extension/identity.json` 定位目标，当前为 `amgcemaohhmiopijabpaooapbkfokkjb`。解压加载的固定 ID 不保证与商店分配的一致。若不同，请先保留草稿，从商店取得[公开密钥](https://developer.chrome.com/docs/extensions/reference/manifest/key)，安排扩展清单、身份文件和本机连接器注册一起迁移，再用新的版本测试商店安装与旧用户升级。仅替换上传地址会导致本机连接器拒绝新身份。
+2. 商店条目固定为 `ocebifdpabhodfndkajodapkkacfapcc`。从 0.1.7 起清单使用该条目的[公开密钥](https://developer.chrome.com/docs/extensions/reference/manifest/key)，与 `extension/identity.json` 一起校验。0.1.6 及更早的解压版使用 `amgcemaohhmiopijabpaooapbkfokkjb`。OmniTrigger 0.3.7 起内置连接器默认兼容两种身份。
 3. 在 GitHub 创建 `chrome-web-store` 发布环境，限制为 `main` 分支和 `v*` 版本标签。将开发者后台显示的发布者 ID 设为环境变量 `CWS_PUBLISHER_ID`。发布脚本从扩展身份文件读取目标 ID，不接受其他扩展的 ID 参数。
 4. 选择以下一种授权方式。Google 授权可能覆盖同一发布者的其他条目，请限制工作流改动和创建发布标签的权限。
 
@@ -102,13 +102,17 @@ assertion.job_workflow_ref == 'ceastld/omnitrigger-browser/.github/workflows/chr
 
 ```powershell
 # 只核对发行包和配置，不取得 Google 令牌。
-gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.6 -f dry_run=true
+gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.7 -f dry_run=true
 # 只读检查 Google 授权和目标条目，优先于 dry_run，不上传。
-gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.6 -f check_access=true
+gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.7 -f check_access=true
 # 真实上传并提交审核。
-gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.6 -f dry_run=false
+gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.7 -f dry_run=false
 ```
 
 脚本依次调用 `fetchStatus`、`upload`、`publish` 和 `fetchStatus`。同版已发布或已在审核时不重复上传。遇到更高版本、另一份待审或待发布提交时停止。请勿在自动发布期间手工替换商店草稿。上传或提交后断线时，先在开发者后台核对状态。
 
 使用 [DEFAULT_PUBLISH](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/publish)，通过审核后按商店已有的可见范围自动发布。工作流会分别报告待审核、已向测试人员发布或已发布，不修改可见范围，不取消其他提交。
+
+### 下架条目的修复
+
+正常发布遇到下架状态会停止。先在原条目核查违规原因，完成修复后，在受限发布环境临时设置变量 `CWS_RECOVERY_TAG` 为确切的修复标签（如 `v0.1.7`）。该版本仅在原条目已下架且公钥一致时上传修复草稿，不自动送审。上传完成后移除变量，核对后台版本、[隐私政策](https://ceastld.github.io/omnitrigger/browser-privacy/)和权限说明，再通过原条目提请审核。其他版本仍使用正常发布流程。

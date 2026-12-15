@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "120",
   "name": "OmniTrigger Browser",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "icons": {
     "16": "icons/16.png",
     "32": "icons/32.png",
@@ -28,5 +28,5 @@
     "alarms"
   ],
   "incognito": "spanning",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzVNaoZRveZShovaZtpdUD0KWKTwYbefrVcim1LZb6NTgXxOkrjop5FDv6cKc56WksmkFiS+t8TMdkB5Hb9Hsk3gHorCkOi9TN62a4CaUWbNPZqFLaGFnQll2w6Yna32Y2uDUDUhLze9BlBEIy8Q5yHsFNi5TrDjPBsrS2vNI4eUp1rYDFg0/5zODiZNQxhKD6+FaaniF8hrrMkCmLOnLcA+DtFafnSvGAEXkhcNwZuobr6azSmhJRzApAP/JucPH4bYXNgquFmamhE5rKLHsB94+fOa+ilUqldRS26T1k5tSS6okF/J9Hgj4FfrrHde6ntTc45B97iiOUH44FvQDOwIDAQAB"
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx5l7qyn1u2laAq/b+9hJPVIVJd37miaBtQylPyZpuUcV1/NFBXIK7q7DAhY3IWbi9bcXMOu6TIdB8wW7X5rbqAP1clGyowUSeCEq1Lpfc2IzbGpBp95MWs8EUvNQxTDXveP9bVRGbaGR7gNOSs22nZetIVOaPYuKKj3fLwa8hz1e5I7IldN2KccYzRjQ3JO8HG2weiYqX2Mnv1v20ctE6wgoWVmTOff81n+NvHf2Zj9ILK66jw9qqeLdkrRZDdSljYzR+Yys4lfkZt8rjlavYA8SaGByQ6E88UyFtkHuCXcHh6DkBP3kPFqGSvWBPDirMb+Ook4Gdjoj60B0qaYInQIDAQAB"
 }

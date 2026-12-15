@@ -1,15 +1,15 @@
 # OmniTrigger Browser 商店资料
 
-## 首次提交
+## 更新原条目
 
-从 [GitHub Releases](https://github.com/ceastld/omnitrigger-browser/releases) 下载 0.1.6 或更新版本的扩展 ZIP，文件名以 `OmniTrigger-Browser-Extension-` 开头。核对[开发者后台](https://chrome.google.com/webstore/devconsole)中是否已有同名条目。已有条目时只更新原条目。
+从 [GitHub Releases](https://github.com/ceastld/omnitrigger-browser/releases) 下载 0.1.7 或更新版本的扩展 ZIP，文件名以 `OmniTrigger-Browser-Extension-` 开头。核对[开发者后台](https://chrome.google.com/webstore/devconsole)中是否已有同名条目。已有条目时只更新原条目。
 
-在“软件包”页核对 Chrome 分配的 ID 与 [extension/identity.json](../../extension/identity.json)。两者必须一致才能复用当前连接器注册。若不同，请先保留草稿，按[发布说明](../RELEASING.md#chrome-应用商店)处理身份，再提交审核。
+商店 ID 为 `ocebifdpabhodfndkajodapkkacfapcc`，须与 [extension/identity.json](../../extension/identity.json) 一致。修复下架条目时，按[发布说明](../RELEASING.md#下架条目的修复)在原条目处理并检查草稿版本。
 
 - [128 像素图标](../../extension/icons/128.png)已包含在扩展包中。
 - [浅色截图](tabs-1280x800.png)和[深色截图](bookmarks-1280x800.png)使用扩展弹窗、示例连接状态和通用浏览器名称生成，均为 1280 × 800。
 - [小型宣传图](promo-440x280.png)为 440 × 280。
-- [隐私说明](https://github.com/ceastld/omnitrigger-browser/blob/main/docs/PRIVACY.md)与[支持入口](https://github.com/ceastld/omnitrigger-browser/issues)。
+- [隐私说明](https://ceastld.github.io/omnitrigger/browser-privacy/)与[支持入口](https://github.com/ceastld/omnitrigger-browser/issues)。
 
 ## 商店描述
 

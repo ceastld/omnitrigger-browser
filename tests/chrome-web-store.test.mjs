@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { publishExtension, storeAccessToken } from '../scripts/chrome-web-store.mjs';
 import { readExtensionIdentity } from '../scripts/extension-identity.mjs';
@@ -73,6 +74,23 @@ test('只读检查仅查询受固定公钥约束的扩展，拒绝其他条目�
     if (reply instanceof Response) await assert.rejects(result, e => /HTTP 403/.test(e.message) && !e.message.includes('private'));
     else if (Object.keys(reply).length) await assert.rejects(result, /身份/);
     else assert.match(await result, /未上传或提交/);
+    assert.deepEqual(h.calls, ['fetchStatus']);
+  }
+});
+
+test('下架条目可只读核验，修复仅上传更高版本的草稿，绝不自动送审', async () => {
+  const { key: publicKey } = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
+  const removed = { takenDown: true, publicKey, publishedItemRevisionStatus: revision('PUBLISHED', '0.1.0') };
+  const read = harness(removed);
+  assert.match(await read.run({ checkAccess: true }), /已下架/);
+  assert.deepEqual(read.calls, ['fetchStatus']);
+  const draft = harness(removed, uploaded);
+  assert.match(await draft.run({ recoveryDraft: true }), /未提请审核/);
+  assert.deepEqual(draft.calls, ['fetchStatus', 'upload']);
+  for (const change of [{ takenDown: false }, { publicKey: undefined }, { publicKey: 'YQ==' },
+    live, { submittedItemRevisionStatus: revision('PENDING_REVIEW', '0.2.9') }]) {
+    const h = harness({ ...removed, ...change });
+    await assert.rejects(h.run({ recoveryDraft: true }));
     assert.deepEqual(h.calls, ['fetchStatus']);
   }
 });

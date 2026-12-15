@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 已公开发布的版本标签，例如 v0.1.6
+        description: 已公开发布的版本标签，例如 v0.1.7
         type: string
         required: true
       dry_run:
@@ -88,6 +88,7 @@ jobs:
           CWS_REFRESH_TOKEN: ${{ steps.package.outputs.auth == 'oauth' && secrets.CWS_REFRESH_TOKEN || '' }}
           CWS_AUTH: ${{ steps.package.outputs.auth }}
           CWS_OPERATION: ${{ steps.package.outputs.operation }}
+          CWS_RECOVERY_TAG: ${{ vars.CWS_RECOVERY_TAG }}
           CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
           RELEASE_TAG: ${{ inputs.tag }}
           EXTENSION_SHA256: ${{ steps.package.outputs.sha256 }}

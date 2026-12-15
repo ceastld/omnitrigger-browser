@@ -43,7 +43,7 @@ function versions(revision) {
   return channels.map(channel => versionNumber(channel.crxVersion));
 }
 
-export async function publishExtension({ publisher, token, version, zip, sha256, checkAccess = false }, request = fetch, sleep = delay) {
+export async function publishExtension({ publisher, token, version, zip, sha256, checkAccess = false, recoveryDraft = false }, request = fetch, sleep = delay) {
   const { extensionId, publicKeySha256 } = readExtensionIdentity();
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(publisher ?? '') || !token) throw Error('缺少有效的发布者身份或商店授权。');
   if (createHash('sha256').update(zip).digest('hex') !== sha256) throw Error('待上传 ZIP 的摘要已变化。');
@@ -74,13 +74,19 @@ export async function publishExtension({ publisher, token, version, zip, sha256,
       throw Error('商店公钥与 Native Host 绑定的扩展身份不符。');
     }
   }
-  if (before.takenDown) throw Error('商店已下架此条目，请先在开发者后台处理。');
-  if (checkAccess) return '已确认商店条目读取权限及扩展身份，未上传或提交。';
+  if (checkAccess) return '已确认商店条目读取权限及扩展身份，未上传或提交。' +
+    (before.takenDown ? '条目已下架，须在后台修正后重新送审。' : '');
+  if (recoveryDraft) {
+    if (before.takenDown !== true || !before.publicKey) throw Error('修复草稿仅用于已核对商店公钥的下架条目。');
+  } else if (before.takenDown) {
+    throw Error('商店已下架此条目，请先在开发者后台处理。');
+  }
   if (before.lastAsyncUploadState === 'IN_PROGRESS') throw Error('上一次商店上传尚未完成。');
   const live = before.publishedItemRevisionStatus;
   if (live) {
     const current = versions(live);
     if (current.some(v => v > target)) throw Error('商店已有更高版本，拒绝降级。');
+    if (recoveryDraft && current.includes(target)) throw Error('修复草稿须使用比下架版本更高的版本号。');
     if (published.has(live.state) && current.includes(target)) return '该版本已经发布，未重复上传。';
   }
   const pending = before.submittedItemRevisionStatus;
@@ -101,6 +107,7 @@ export async function publishExtension({ publisher, token, version, zip, sha256,
     state = (await call('fetchStatus')).lastAsyncUploadState;
   }
   if (state !== 'SUCCEEDED') throw Error('未确认上传完成，未提交审核。');
+  if (recoveryDraft) return '已上传下架修复草稿，未提请审核。请在开发者后台核对版本和修复内容后送审。';
 
   const submission = await call('publish', JSON.stringify({ publishType: 'DEFAULT_PUBLISH' }), 'application/json');
   if (submission.state !== 'PENDING_REVIEW' && !published.has(submission.state)) {
@@ -131,6 +138,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const result = await publishExtension({
       publisher: env.CWS_PUBLISHER_ID, token: await storeAccessToken(env), version, zip,
       sha256: env.EXTENSION_SHA256, checkAccess: env.CWS_OPERATION === 'check',
+      recoveryDraft: env.CWS_RECOVERY_TAG === env.RELEASE_TAG,
     });
     const message = `OmniTrigger Browser v${version}：${result}`;
     console.log(message);

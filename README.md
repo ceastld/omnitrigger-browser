@@ -27,10 +27,12 @@ try {
 
 ## 下载与插件安装
 
+[OmniTrigger Browser 隐私政策](https://ceastld.github.io/omnitrigger/browser-privacy/)说明了数据在浏览器和本机程序之间的流向及控制方式。
+
 ClipHost 的「超级菜单 → 书签 → 扩展安装指南」指向本节。请使用 **0.1.1 或更新的扩展**读取书签和网站图标。
 
-1. 从 [OmniTrigger Browser 0.1.6](https://github.com/ceastld/omnitrigger-browser/releases/tag/v0.1.6) 下载 **OmniTrigger-Browser-Extension-0.1.6.zip**，解压到准备长期保留的本机目录。在要连接的 Chrome 配置里打开「管理扩展程序」，启用「开发者模式」，用「加载已解压的扩展程序」选择包含 manifest.json 的目录。已加载旧版解压扩展时，可以将新版文件解压到原目录后点击该扩展的「重新加载」。扩展使用固定 ID。
-2. 启动本机连接器。已在 OmniTrigger 动作库安装并启动「浏览器连接器」的用户可以直接复用。独立使用 ClipHost 时，在同一 Release 下载并完整解压 Windows 连接器 ZIP，在解压目录打开 PowerShell，执行：
+1. 从 [OmniTrigger Browser 0.1.7](https://github.com/ceastld/omnitrigger-browser/releases/tag/v0.1.7) 下载 **OmniTrigger-Browser-Extension-0.1.7.zip**，解压到准备长期保留的本机目录。在要连接的 Chrome 配置里打开「管理扩展程序」，启用「开发者模式」，用「加载已解压的扩展程序」选择包含 manifest.json 的目录。从 0.1.7 起，解压版和商店版共用固定 ID。0.1.6 及以前的解压版使用另一 ID，升级时请先停用旧版，将新版解压到新目录后单独加载。请勿同时启用两份扩展。
+2. 启动本机连接器。使用 OmniTrigger 时请升级到 0.3.7 或更高版本，在动作库安装并启动「浏览器连接器」。旧的默认注册会在启动时添加商店版 ID。独立使用 ClipHost 时，在同一 Release 下载并完整解压 Windows 连接器 ZIP，在解压目录打开 PowerShell，执行：
 
    ~~~powershell
    $id = (Get-Content -Raw .\connector.json | ConvertFrom-Json).extensionId
