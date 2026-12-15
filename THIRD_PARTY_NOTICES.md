@@ -21,4 +21,4 @@ OmniTrigger Browser 自有代码与资源采用 [MIT 许可证](LICENSE)。第�
 
 Node.js 和 Chrome 由用户单独安装，本项目开发原型没有打包、重新分发它们的安装包、二进制或许可资源。Native Messaging Host 与 CLI 的 Rust 依赖使用上述通知；扩展和 JS SDK 当前使用浏览器或 Node.js 内置接口，没有安装 npm 运行时依赖。
 
-目前仅进行本地开发与验证，尚未公开发布发行包。正式发行时仍须核对实际打包产物、依赖和相应通知。
+Chrome 商店发布工作流使用 [google-github-actions/auth](https://github.com/google-github-actions/auth/tree/7c6bc770dae815cd3e89ee6cdf493a5fab2cc093)（[Apache-2.0](https://github.com/google-github-actions/auth/blob/7c6bc770dae815cd3e89ee6cdf493a5fab2cc093/LICENSE)）获取短期令牌。该工具仅在 GitHub Actions 中运行，不随扩展或连接器分发。

@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "target": "x86_64-pc-windows-msvc",
-  "cargo_lock_sha256": "7d83f118d4a8e94c1162169129d199505ccf0bb4759437dec96554728aaddefd",
+  "cargo_lock_sha256": "0e00d90e18ae37633c3147a4c7d1f5dca070fe108dc53e625180e928645ce214",
   "scope": "normal-and-build-dependencies",
   "packages": [
     {

@@ -23,13 +23,13 @@ try {
 - 256 KiB 单帧、最多 32 MiB 完整结果、逐块 ACK 背压，可传输大书签树。
 - `bookmarks.*` Promise 方法及其他已验证的 Promise / 同步 API；实际支持目录见 [`extension/api-modes.mjs`](extension/api-modes.mjs)，运行时 `profiles` 返回可用方法。
 
-目前没有事件订阅、callback-only 适配、对象句柄转发或 Chrome Web Store 上架。未适配的方法明确报错，不通过重复调用猜测返回模式。桥接不会绕过 Chrome 的权限、上下文或用户手势要求。
+目前没有事件订阅、callback-only 适配或对象句柄转发。未适配的方法明确报错，不通过重复调用猜测返回模式。桥接不会绕过 Chrome 的权限、上下文或用户手势要求。
 
 ## 下载与插件安装
 
 ClipHost 的「超级菜单 → 书签 → 扩展安装指南」指向本节。请使用 **0.1.1 或更新的扩展**读取书签和网站图标。
 
-1. 从 [OmniTrigger Browser 0.1.5](https://github.com/ceastld/omnitrigger-browser/releases/tag/v0.1.5) 下载 **OmniTrigger-Browser-Extension-0.1.5.zip**，解压到准备长期保留的本机目录。在要连接的 Chrome 配置里打开「管理扩展程序」，启用「开发者模式」，用「加载已解压的扩展程序」选择包含 manifest.json 的目录。已加载旧版解压扩展时，可以将新版文件解压到原目录后点击该扩展的「重新加载」。扩展使用固定 ID。
+1. 从 [OmniTrigger Browser 0.1.6](https://github.com/ceastld/omnitrigger-browser/releases/tag/v0.1.6) 下载 **OmniTrigger-Browser-Extension-0.1.6.zip**，解压到准备长期保留的本机目录。在要连接的 Chrome 配置里打开「管理扩展程序」，启用「开发者模式」，用「加载已解压的扩展程序」选择包含 manifest.json 的目录。已加载旧版解压扩展时，可以将新版文件解压到原目录后点击该扩展的「重新加载」。扩展使用固定 ID。
 2. 启动本机连接器。已在 OmniTrigger 动作库安装并启动「浏览器连接器」的用户可以直接复用。独立使用 ClipHost 时，在同一 Release 下载并完整解压 Windows 连接器 ZIP，在解压目录打开 PowerShell，执行：
 
    ~~~powershell
@@ -118,4 +118,4 @@ node --test extension/tests/*.test.mjs tests/*.test.mjs
 
 本地已在隔离 Chrome 155.0.8059.86 完成真实验证：两条合成书签的整树读取、搜索、子目录、同步与 Promise API、6 个并发请求、760072 字节 Unicode 结果、Chrome 错误及 CLI 读取。同一路径重新加载开发扩展后，新 Native 会话可继续读取。实验 CDP 安装下调用 `runtime.reload()` 会使该测试安装变为 disabled，因此没有将这一条件写成自动恢复已通过；需要显式重新加载开发扩展。
 
-协议、限制与已实现范围见 [PROTOCOL](protocol/PROTOCOL.md)。本项目自身采用 [MIT](LICENSE)，发行依赖通知见 [第三方通知](THIRD_PARTY_NOTICES.md)。发行包为 Windows x64 开发预览版，Chrome Web Store 自动上传尚未配置。
+协议、限制与已实现范围见 [PROTOCOL](protocol/PROTOCOL.md)。本项目自身采用 [MIT](LICENSE)，发行依赖通知见 [第三方通知](THIRD_PARTY_NOTICES.md)。发行包为 Windows x64 开发预览版。可查阅[扩展隐私说明](docs/PRIVACY.md)和[商店发布流程](docs/RELEASING.md#chrome-应用商店)。

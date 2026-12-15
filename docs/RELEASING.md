@@ -1,6 +1,6 @@
 # 扩展与连接器发布
 
-扩展和 Windows 本机连接器分别打包，由同一版本标签发布到 GitHub Releases。OmniTrigger 按插件安装连接器，不需要把本机桥接程序编进主程序。Chrome 扩展由浏览器单独安装；本流程生成可解压加载及后续商店上传的 ZIP，没有配置 Chrome Web Store 自动上传。
+扩展和 Windows 本机连接器分别打包，由同一版本标签发布到 GitHub Releases。OmniTrigger 按插件安装连接器，Chrome 扩展由浏览器单独安装。完成[商店配置](#chrome-应用商店)后，标签工作流会在 GitHub Release 公开后自动将同一份扩展 ZIP 提交给 Chrome 应用商店。
 
 ## 检查和产物
 
@@ -59,4 +59,44 @@ https://github.com/ceastld/omnitrigger-browser/releases/download/v0.1.0/release-
 3. 检查、审核并推送要发布的提交，再创建与包版本完全相同的 `v<版本>` 标签。错误版本不移动或重用已公开标签。
 4. 确认 Actions 成功、Release 为预览版、四份资产大小/哈希正确、插件下载入口对目标用户可访问。
 
-Chrome Web Store 后续可在独立上传流程配置扩展 ID 和商店授权凭据；当前既不保存这些凭据，也不声称 GitHub ZIP 已通过商店审核。
+## Chrome 应用商店
+
+### 一次性设置
+
+1. 在 [Chrome 开发者后台](https://chrome.google.com/webstore/devconsole)核对条目。Google 的 [v2 API](https://developer.chrome.com/docs/webstore/using-api) 只能更新已有条目。首次需要在后台上传 ZIP，填写商店资料、隐私和分发设置，并完成首次发布。图标、截图、文案和权限说明见[商店资料](store/README.md)。
+2. 在“软件包”核对条目 ID 和公钥。发布脚本按 `extension/identity.json` 定位目标，当前为 `amgcemaohhmiopijabpaooapbkfokkjb`。解压加载的固定 ID 不保证与商店分配的一致。若不同，请先保留草稿，从商店取得[公开密钥](https://developer.chrome.com/docs/extensions/reference/manifest/key)，安排扩展清单、身份文件和本机连接器注册一起迁移，再用新的版本测试商店安装与旧用户升级。仅替换上传地址会导致本机连接器拒绝新身份。
+3. 在 Google Cloud 项目启用 Chrome Web Store API 和 IAM Service Account Credentials API。按[官方说明](https://developer.chrome.com/docs/webstore/service-accounts)将服务账号邮箱关联至对应发布者。该账号可以管理发布者的其他项目，请按最小范围授权。在发布者设置里取得 Publisher ID。
+4. 按 [Google Cloud 部署流水线指南](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) 配置 GitHub OIDC 与 Workload Identity Federation。仅将该服务账号的 `roles/iam.workloadIdentityUser` 授予此仓库的联合身份。建议将授权条件限制到本仓库 ID、所有者 ID、商店工作流和受保护的发布标签或手动补发分支。当前仓库可采用下列条件，另在 GitHub 限制创建和移动 `v*` 标签的权限。
+
+```text
+assertion.repository_id == '1437405474' &&
+assertion.repository_owner_id == '61349137' &&
+assertion.job_workflow_ref == 'ceastld/omnitrigger-browser/.github/workflows/chrome-web-store.yml@' + assertion.ref &&
+((assertion.event_name == 'push' && assertion.ref.startsWith('refs/tags/v')) ||
+ (assertion.event_name == 'workflow_dispatch' && assertion.ref == 'refs/heads/main'))
+```
+
+5. 在 [Actions 仓库变量](https://github.com/ceastld/omnitrigger-browser/settings/variables/actions) 填写以下三项。工作流使用短期令牌，不需要保存服务账号私钥或个人刷新令牌。
+
+| 变量 | 内容 |
+| --- | --- |
+| `CWS_PUBLISHER_ID` | 商店发布者 ID，和扩展 ID 是两个独立字段 |
+| `CWS_SERVICE_ACCOUNT` | 已关联发布者的 Google 服务账号邮箱 |
+| `CWS_WORKLOAD_IDENTITY_PROVIDER` | `projects/项目编号/locations/global/workloadIdentityPools/池名称/providers/提供方名称` |
+
+### 发布与补发
+
+推送匹配版本的标签后，检查、打包和 GitHub 发布全部成功才调用[商店工作流](../.github/workflows/chrome-web-store.yml)。普通分支检查和手动构建不会提交商店。工作流重新下载公开资产，核对 GitHub 摘要、发行清单、ZIP 中的版本、公钥和商店图标，自动发布时再核对上游作业输出的 SHA-256。
+
+三项变量全部为空时，自动流程会在摘要中提示“未提交商店”。部分配置缺失或显式补发缺少授权时会失败。首次设置完成后，可从 `main` 选择已发布且带图标的标签单独补发，无需重新创建 GitHub Release。
+
+```powershell
+# 只核对发行包和配置，不取得 Google 令牌。
+gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.6 -f dry_run=true
+# 真实上传并提交审核。
+gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.6 -f dry_run=false
+```
+
+脚本依次调用 `fetchStatus`、`upload`、`publish` 和 `fetchStatus`。同版已发布或已在审核时不重复上传。遇到更高版本、另一份待审或待发布提交时停止。请勿在自动发布期间手工替换商店草稿。上传或提交后断线时，先在开发者后台核对状态。
+
+使用 [DEFAULT_PUBLISH](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/publish)，通过审核后按商店已有的可见范围自动发布。工作流会分别报告待审核、已向测试人员发布或已发布，不修改可见范围，不取消其他提交。

@@ -1,0 +1,72 @@
+#requires -Version 7.0
+$ErrorActionPreference = 'Stop'
+$tag = $env:RELEASE_TAG
+if ($tag -cnotmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw '需要三段数字版本标签。' }
+$version = $tag.Substring(1)
+$repo = 'ceastld/omnitrigger-browser'
+$fileName = "OmniTrigger-Browser-Extension-$version.zip"
+$expected = $env:EXPECTED_SHA256
+if ($env:GITHUB_EVENT_NAME -eq 'push' -and $expected -cnotmatch '^[a-f0-9]{64}$') {
+    throw '缺少 GitHub 发布作业核验过的扩展摘要。'
+}
+
+# 补发时也只读已公开的发行包，绝不运行所选旧标签或压缩包里的代码。
+$release = gh api "repos/$repo/releases/tags/$tag" | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $release.draft -or !$release.published_at -or $release.tag_name -cne $tag) {
+    throw '找不到已公开的指定版本。'
+}
+$out = Join-Path $env:RUNNER_TEMP 'chrome-store'
+$null = New-Item -ItemType Directory -Path $out
+gh release download $tag --repo $repo --pattern $fileName --pattern 'release-manifest.json' --dir $out
+if ($LASTEXITCODE -ne 0) { throw '下载发行包失败。' }
+foreach ($name in @($fileName, 'release-manifest.json')) {
+    $asset = @($release.assets | Where-Object name -CEQ $name)
+    $file = Get-Item -LiteralPath (Join-Path $out $name)
+    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($asset.Count -ne 1 -or $asset[0].size -ne $file.Length -or $asset[0].digest -cne "sha256:$hash") {
+        throw "GitHub 资产大小或 SHA-256 不符：$name"
+    }
+    if ($name -ceq $fileName) { $sha = $hash; $zip = $file }
+}
+$manifest = Get-Content -Raw -LiteralPath (Join-Path $out 'release-manifest.json') | ConvertFrom-Json
+$extension = $manifest.artifacts.extension
+$identity = node "$PSScriptRoot/extension-identity.mjs" | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $manifest.schemaVersion -ne 1 -or $manifest.protocolVersion -ne 1 -or
+    $manifest.repository -cne $repo -or $manifest.version -cne $version -or
+    $manifest.extensionId -cne $identity.extensionId -or $extension.fileName -cne $fileName -or
+    $extension.sha256 -cne $sha -or $extension.sizeBytes -ne $zip.Length -or ($expected -and $expected -cne $sha)) {
+    throw '发行清单、扩展 ID 或构建摘要不一致。'
+}
+$archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
+try {
+    $entries = @($archive.Entries | Where-Object FullName -CEQ 'manifest.json')
+    if ($entries.Count -ne 1 -or $entries[0].Length -gt 65536) { throw 'ZIP 中的扩展清单无效。' }
+    $reader = [IO.StreamReader]::new($entries[0].Open())
+    try { $package = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+    $source = Get-Content -Raw -LiteralPath "$PSScriptRoot/../extension/manifest.json" | ConvertFrom-Json
+    if ($package.version -cne $version -or $package.manifest_version -ne 3 -or $package.key -cne $source.key) {
+        throw 'ZIP 内的版本或公钥与发布目标不一致。'
+    }
+    if (!$package.icons.'128' -or !$archive.GetEntry($package.icons.'128')) {
+        throw '此发行包缺少 128 像素商店图标，请使用 v0.1.6 或更新的版本。'
+    }
+} finally { $archive.Dispose() }
+
+$message = "已验证 $tag 的 $fileName，SHA-256 为 $sha。"
+Write-Output $message
+$message >> $env:GITHUB_STEP_SUMMARY
+"sha256=$sha" >> $env:GITHUB_OUTPUT
+$keys = @('CWS_PUBLISHER_ID', 'CWS_SERVICE_ACCOUNT', 'CWS_WORKLOAD_IDENTITY_PROVIDER')
+$missing = @($keys | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) })
+if ($missing.Count) {
+    $reason = "未提交商店。缺少仓库变量 $($missing -join '、')。配置后可在 main 单独补发 $tag。"
+    $reason >> $env:GITHUB_STEP_SUMMARY
+    if ($env:DRY_RUN -ne 'true' -and ($env:GITHUB_EVENT_NAME -ne 'push' -or $missing.Count -ne $keys.Count)) {
+        throw $reason
+    }
+    Write-Output "::warning::$reason"
+} elseif ($env:DRY_RUN -eq 'true') {
+    '仅校验。商店变量齐全，未请求 Google 令牌或提交。' >> $env:GITHUB_STEP_SUMMARY
+} else {
+    'submit=true' >> $env:GITHUB_OUTPUT
+}

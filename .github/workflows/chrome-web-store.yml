@@ -1,0 +1,80 @@
+name: 发布到 Chrome 应用商店
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      expected_sha256:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 已公开发布的版本标签，例如 v0.1.6
+        type: string
+        required: true
+      dry_run:
+        description: 仅核对发行包和配置，不调用商店 API
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chrome-web-store
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: 校验已发布的扩展并提交审核
+    if: >-
+      github.repository == 'ceastld/omnitrigger-browser' &&
+      ((github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name == inputs.tag) ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: 从 GitHub Release 取回并核验 ZIP
+        id: package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_SERVICE_ACCOUNT: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          CWS_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.CWS_WORKLOAD_IDENTITY_PROVIDER }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: ./scripts/prepare-store.ps1
+      - name: 用 GitHub OIDC 换取短期商店令牌
+        if: steps.package.outputs.submit == 'true'
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.CWS_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          access_token_lifetime: 600s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: 提交审核，通过后自动发布
+        if: steps.package.outputs.submit == 'true'
+        env:
+          CWS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          EXTENSION_SHA256: ${{ steps.package.outputs.sha256 }}
+        run: node scripts/chrome-web-store.mjs

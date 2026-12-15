@@ -6,6 +6,16 @@ import { deriveExtensionIdentity, readExtensionIdentity, verifyExtensionIdentity
 const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
 const identity = JSON.parse(readFileSync(new URL('../identity.json', import.meta.url), 'utf8'));
 
+test('工具栏和商店图标均为对应尺寸的 PNG', () => {
+  for (const size of [16, 32, 48, 128]) {
+    assert.equal(manifest.icons[size], `icons/${size}.png`);
+    const bytes = readFileSync(new URL('../' + manifest.icons[size], import.meta.url));
+    assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.equal(bytes.readUInt32BE(16), size);
+    assert.equal(bytes.readUInt32BE(20), size);
+  }
+});
+
 test('公开公钥派生的扩展 ID 与固定身份一致，和安装目录无关', () => {
   assert.deepEqual(readExtensionIdentity(), identity);
   assert.deepEqual(deriveExtensionIdentity(manifest.key), identity);

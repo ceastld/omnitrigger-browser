@@ -88,6 +88,8 @@ jobs:
   publish:
     name: 发布 GitHub 预览版
     needs: package
+    outputs:
+      extension_sha256: ${{ steps.release.outputs.extension_sha256 }}
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-2022
     timeout-minutes: 10
@@ -102,6 +104,7 @@ jobs:
           name: omnitrigger-browser-release
           path: release-assets
       - name: 核验标签身份、上传草稿并校验后公开
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -166,7 +169,7 @@ jobs:
           $notes = @"
           本地 Chrome API 桥接开发预览版。
 
-          - 扩展 ZIP 用于解压加载或后续商店上传，不代表已在 Chrome Web Store 上架。
+          - Chrome 商店提交使用同一份扩展 ZIP，审核进度以商店后台为准。
           - Windows x64 连接器由 OmniTrigger 插件入口按需安装，或按包内 README 手动注册。
           - release-manifest.json 提供版本、协议、下载地址、大小与 SHA-256；SHA256SUMS.txt 供独立核验。
           - 程序未经代码签名；事件订阅与 callback-only API 尚未实现。
@@ -185,3 +188,15 @@ jobs:
           Assert-TagCommit
           & gh release edit $env:RELEASE_TAG --repo $env:GH_REPO --draft=false --prerelease --latest=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "extension_sha256=$($manifest.artifacts.extension.sha256)" >> $env:GITHUB_OUTPUT
+
+  store:
+    name: 提交商店
+    needs: publish
+    uses: ./.github/workflows/chrome-web-store.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      tag: ${{ github.ref_name }}
+      expected_sha256: ${{ needs.publish.outputs.extension_sha256 }}
