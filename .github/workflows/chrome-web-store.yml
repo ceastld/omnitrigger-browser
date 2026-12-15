@@ -6,6 +6,9 @@ on:
       tag:
         type: string
         required: true
+      check_access:
+        type: boolean
+        default: false
       expected_sha256:
         type: string
         required: true

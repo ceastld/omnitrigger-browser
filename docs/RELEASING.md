@@ -96,14 +96,16 @@ assertion.job_workflow_ref == 'ceastld/omnitrigger-browser/.github/workflows/chr
 
 ### 发布与补发
 
-检查、打包和 GitHub 发布全部成功才调用[商店工作流](../.github/workflows/chrome-web-store.yml)。普通分支检查和手动构建不会提交商店。工作流重新下载公开资产，核对 GitHub 摘要、发行清单、ZIP 中的版本、公钥和商店图标，自动发布时再核对上游作业输出的 SHA-256。
+检查、打包和 GitHub 发布全部成功才调用[商店工作流](../.github/workflows/chrome-web-store.yml)。普通分支检查和手动构建不会提交商店。发布工作流只在调用同仓库商店工作流时继承授权，OAuth 密钥保存在受限环境，不传给打包作业。工作流重新下载公开资产，核对 GitHub 摘要、发行清单、ZIP 中的版本、公钥和商店图标，自动发布时再核对上游作业输出的 SHA-256。
 
 真实提交缺少授权时会明确失败，已经公开的 GitHub Release 保留。收到 HTTP 403 或 404 时，核对发布者是否拥有这个条目、首次上传是否完成、商店 ID 是否和本机连接器一致。配置完成后可从 `main` 单独补发，无需重建 GitHub Release。
 
 ```powershell
 # 只核对发行包和配置，不取得 Google 令牌。
 gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.7 -f dry_run=true
-# 只读检查 Google 授权和目标条目，优先于 dry_run，不上传。
+# 经由自动发布使用的同一子工作流只读验证授权，跳过构建和发布。
+gh workflow run release.yml --ref main -f check_store_tag=v0.1.7
+# 直接只读检查 Google 授权和目标条目，优先于 dry_run，不上传。
 gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.7 -f check_access=true
 # 真实上传并提交审核。
 gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.7 -f dry_run=false

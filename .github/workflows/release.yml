@@ -6,6 +6,11 @@ on:
     paths: ['extension/manifest.json']
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      check_store_tag:
+        description: 填写已发布版本（如 v0.1.7）可仅验证自动发布链路的只读商店授权。留空则仅构建。
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -16,6 +21,7 @@ concurrency:
 
 jobs:
   verify:
+    if: github.event_name == 'push' || !inputs.check_store_tag
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -215,11 +221,16 @@ jobs:
   store:
     name: 提交商店
     needs: [package, publish]
-    if: needs.publish.outputs.extension_sha256 != ''
+    if: >-
+      always() && !cancelled() &&
+      ((github.event_name == 'push' && needs.publish.result == 'success' && needs.publish.outputs.extension_sha256 != '') ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.check_store_tag != ''))
     uses: ./.github/workflows/chrome-web-store.yml
+    secrets: inherit
     permissions:
       contents: read
       id-token: write
     with:
-      tag: v${{ needs.package.outputs.version }}
+      tag: ${{ inputs.check_store_tag || format('v{0}', needs.package.outputs.version) }}
+      check_access: ${{ github.event_name == 'workflow_dispatch' }}
       expected_sha256: ${{ needs.publish.outputs.extension_sha256 }}
