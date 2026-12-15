@@ -8,6 +8,27 @@ import { readExtensionIdentity } from './extension-identity.mjs';
 const api = 'https://chromewebstore.googleapis.com';
 const published = new Set(['PUBLISHED', 'PUBLISHED_TO_TESTERS']);
 
+export async function storeAccessToken(env, request = fetch) {
+  if (env.CWS_AUTH === 'oidc' && env.CWS_ACCESS_TOKEN) return env.CWS_ACCESS_TOKEN;
+  const client = env.CWS_CLIENT_ID?.trim();
+  const secret = env.CWS_CLIENT_SECRET?.trim();
+  const refresh = env.CWS_REFRESH_TOKEN?.trim();
+  if (env.CWS_AUTH !== 'oauth' || !client || !secret || !refresh) {
+    throw Error('缺少商店发布授权，请核对发布环境中的密钥。');
+  }
+  // 仅传给 Google 的令牌端点，不写入命令行、步骤输出或文件。
+  const response = await request('https://oauth2.googleapis.com/token', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+    body: new URLSearchParams({
+      grant_type: 'refresh_token', client_id: client, client_secret: secret, refresh_token: refresh,
+    }),
+  });
+  if (!response.ok) throw Error(`Google OAuth 刷新失败（HTTP ${response.status}），请核对客户端和刷新令牌。`);
+  const { access_token: token } = await response.json();
+  if (typeof token !== 'string' || !token.trim()) throw Error('Google OAuth 未返回访问令牌。');
+  return token;
+}
+
 function versionNumber(value) {
   if (typeof value !== 'string' || !/^\d+(?:\.\d+){0,3}$/.test(value)) throw Error('商店版本格式无效。');
   const parts = value.split('.').map(Number);
@@ -22,7 +43,7 @@ function versions(revision) {
   return channels.map(channel => versionNumber(channel.crxVersion));
 }
 
-export async function publishExtension({ publisher, token, version, zip, sha256 }, request = fetch, sleep = delay) {
+export async function publishExtension({ publisher, token, version, zip, sha256, checkAccess = false }, request = fetch, sleep = delay) {
   const { extensionId, publicKeySha256 } = readExtensionIdentity();
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(publisher ?? '') || !token) throw Error('缺少有效的发布者身份或商店授权。');
   if (createHash('sha256').update(zip).digest('hex') !== sha256) throw Error('待上传 ZIP 的摘要已变化。');
@@ -37,6 +58,9 @@ export async function publishExtension({ publisher, token, version, zip, sha256 
       headers, method: body ? 'POST' : 'GET', body, redirect: 'error', signal: AbortSignal.timeout(45000),
     });
     // 不输出 API 原始正文、授权头或第三方错误文本。
+    if (method === 'fetchStatus' && [403, 404].includes(response.status)) {
+      throw Error(`商店条目 ${extensionId} 访问失败（HTTP ${response.status}）。请核对发布者权限、首次上传和商店分配的 ID。`);
+    }
     if (!response.ok) throw Error(`商店 ${method} 返回 HTTP ${response.status}，请在后台核对条目、授权及审核状态。`);
     const result = await response.json();
     if (result.name !== name || result.itemId !== extensionId) throw Error('商店返回了其他扩展的身份。');
@@ -51,6 +75,7 @@ export async function publishExtension({ publisher, token, version, zip, sha256 
     }
   }
   if (before.takenDown) throw Error('商店已下架此条目，请先在开发者后台处理。');
+  if (checkAccess) return '已确认商店条目读取权限及扩展身份，未上传或提交。';
   if (before.lastAsyncUploadState === 'IN_PROGRESS') throw Error('上一次商店上传尚未完成。');
   const live = before.publishedItemRevisionStatus;
   if (live) {
@@ -100,10 +125,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const env = process.env;
   try {
     if (!/^v\d+\.\d+\.\d+$/.test(env.RELEASE_TAG)) throw Error('发行标签无效。');
+    if (!['check', 'submit'].includes(env.CWS_OPERATION)) throw Error('必须明确指定商店操作。');
     const version = env.RELEASE_TAG.slice(1);
     const zip = readFileSync(join(env.RUNNER_TEMP, 'chrome-store', `OmniTrigger-Browser-Extension-${version}.zip`));
     const result = await publishExtension({
-      publisher: env.CWS_PUBLISHER_ID, token: env.CWS_ACCESS_TOKEN, version, zip, sha256: env.EXTENSION_SHA256,
+      publisher: env.CWS_PUBLISHER_ID, token: await storeAccessToken(env), version, zip,
+      sha256: env.EXTENSION_SHA256, checkAccess: env.CWS_OPERATION === 'check',
     });
     const message = `OmniTrigger Browser v${version}：${result}`;
     console.log(message);

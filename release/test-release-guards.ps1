@@ -44,6 +44,16 @@ try {
     $env:EXPECTED_COMMIT = 'a' * 40
     $env:RELEASE_TAG = 'v0.1.0'
     $env:GH_REPO = 'example/fixture'
+    Enqueue 200 @{ object = @{ sha = ('c' * 40) } }
+    if (Test-NewMainVersion) { throw '已有标签时不能重新发布。' }
+    Enqueue 404 @{} 1
+    Enqueue 200 @{ object = @{ sha = $env:EXPECTED_COMMIT } }
+    if (!(Test-NewMainVersion)) { throw '应允许为已验证的 main 提交创建新标签。' }
+    Enqueue 404 @{} 1
+    Enqueue 200 @{ object = @{ sha = ('c' * 40) } }
+    Throws { Test-NewMainVersion } 'main 已变化'
+    Enqueue 403 @{} 1
+    Throws { Test-NewMainVersion } 'HTTP 403'
     Enqueue 200 @{ object = @{ type = 'commit'; sha = $env:EXPECTED_COMMIT } }
     Assert-TagCommit
     Enqueue 200 @{ object = @{ type = 'tag'; sha = ('b' * 40) } }

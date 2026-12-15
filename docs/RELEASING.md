@@ -1,6 +1,6 @@
 # 扩展与连接器发布
 
-扩展和 Windows 本机连接器分别打包，由同一版本标签发布到 GitHub Releases。OmniTrigger 按插件安装连接器，Chrome 扩展由浏览器单独安装。完成[商店配置](#chrome-应用商店)后，标签工作流会在 GitHub Release 公开后自动将同一份扩展 ZIP 提交给 Chrome 应用商店。
+扩展和 Windows 本机连接器分别打包，由同一版本标签发布到 GitHub Releases。OmniTrigger 按插件安装连接器，Chrome 扩展由浏览器单独安装。完成[商店配置](#chrome-应用商店)后，新版本合入 `main` 时自动检查、打标签、公开 GitHub Release，并将同一份扩展 ZIP 提交给 Chrome 应用商店。
 
 ## 检查和产物
 
@@ -10,7 +10,7 @@
 - Node.js 22 的扩展、SDK 与跨进程 bridge 测试；缺少真实 EXE 或测试出现 skipped 项会失败。
 - 锁定的 Windows 正常/构建依赖许可核验与扩展打包检查。
 
-`.github/workflows/release.yml` 的手动运行只生成 Actions artifact，不创建 Release。推送 `v<版本>` 标签会在检查后构建 Release 程序，上传四份发行资产：
+`.github/workflows/release.yml` 的手动运行只生成 Actions artifact，不创建 Release。推送到 `main` 且改动 `extension/manifest.json` 时，若对应版本已有标签则跳过发布，否则在完成检查和打包后，为仍位于 `main` 分支顶端的构建提交创建标签。也支持直接推送 `v<版本>` 标签。每次发布包含四份发行资产。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -21,7 +21,7 @@
 
 发布作业先创建预发布草稿，上传后再下载资产并校验字节，全部一致才公开为预览版，不设为 Latest。同一版本已有 Release（含草稿）时拒绝覆盖；只有明确 HTTP 404 才按不存在处理，认证、权限与网络错误均停止。创建草稿和公开前分别通过 GitHub REST 解析轻量或带注释标签，确认其最终提交仍与打包作业的真实 HEAD 一致，避免构建途中移动标签后错发资产。
 
-检查和打包只需 `contents: read`；只有标签发布作业有 `contents: write`。第三方 Actions 固定到已核对的提交 SHA。
+检查和打包只需 `contents: read`，只有 GitHub 发布作业有 `contents: write`。第三方 Actions 固定到已核对的提交 SHA。
 
 ## 本地打包
 
@@ -56,7 +56,7 @@ https://github.com/ceastld/omnitrigger-browser/releases/download/v0.1.0/release-
 
 1. 同步 `Cargo.toml`、`Cargo.lock`、扩展 `manifest.json` 和 SDK 包版本，保持三段数字版本一致。
 2. 运行检查与本地打包，核对真实 API、安装/卸载、许可、产物体积和最终差异。源码与历史不得包含本机 `.local`、凭据或构建产物。
-3. 检查、审核并推送要发布的提交，再创建与包版本完全相同的 `v<版本>` 标签。错误版本不移动或重用已公开标签。
+3. 审核后将版本改动合入 `main`，等待自动发布。不要同时手动推送相同标签。若构建期间 `main` 已变化，先核对构建提交，再为需要发布的提交单独推送标签。不要移动或重用已公开标签。
 4. 确认 Actions 成功、Release 为预览版、四份资产大小/哈希正确、插件下载入口对目标用户可访问。
 
 ## Chrome 应用商店
@@ -65,18 +65,28 @@ https://github.com/ceastld/omnitrigger-browser/releases/download/v0.1.0/release-
 
 1. 在 [Chrome 开发者后台](https://chrome.google.com/webstore/devconsole)核对条目。Google 的 [v2 API](https://developer.chrome.com/docs/webstore/using-api) 只能更新已有条目。首次需要在后台上传 ZIP，填写商店资料、隐私和分发设置，并完成首次发布。图标、截图、文案和权限说明见[商店资料](store/README.md)。
 2. 在“软件包”核对条目 ID 和公钥。发布脚本按 `extension/identity.json` 定位目标，当前为 `amgcemaohhmiopijabpaooapbkfokkjb`。解压加载的固定 ID 不保证与商店分配的一致。若不同，请先保留草稿，从商店取得[公开密钥](https://developer.chrome.com/docs/extensions/reference/manifest/key)，安排扩展清单、身份文件和本机连接器注册一起迁移，再用新的版本测试商店安装与旧用户升级。仅替换上传地址会导致本机连接器拒绝新身份。
-3. 在 Google Cloud 项目启用 Chrome Web Store API 和 IAM Service Account Credentials API。按[官方说明](https://developer.chrome.com/docs/webstore/service-accounts)将服务账号邮箱关联至对应发布者。该账号可以管理发布者的其他项目，请按最小范围授权。在发布者设置里取得 Publisher ID。
-4. 按 [Google Cloud 部署流水线指南](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) 配置 GitHub OIDC 与 Workload Identity Federation。仅将该服务账号的 `roles/iam.workloadIdentityUser` 授予此仓库的联合身份。建议将授权条件限制到本仓库 ID、所有者 ID、商店工作流和受保护的发布标签或手动补发分支。当前仓库可采用下列条件，另在 GitHub 限制创建和移动 `v*` 标签的权限。
+3. 在 GitHub 创建 `chrome-web-store` 发布环境，限制为 `main` 分支和 `v*` 版本标签。将开发者后台显示的发布者 ID 设为环境变量 `CWS_PUBLISHER_ID`。发布脚本从扩展身份文件读取目标 ID，不接受其他扩展的 ID 参数。
+4. 选择以下一种授权方式。Google 授权可能覆盖同一发布者的其他条目，请限制工作流改动和创建发布标签的权限。
+
+#### OAuth 刷新令牌
+
+使用具有 [Chrome Web Store 写入授权](https://developer.chrome.com/docs/webstore/using-api)的客户端，在 `chrome-web-store` 环境的 Secrets 中配置 `CWS_CLIENT_ID`、`CWS_CLIENT_SECRET` 和 `CWS_REFRESH_TOKEN`。可复用已获得同一发布者授权的客户端。三个值应配套设置，禁止写入仓库或发布日志。发布进程临时换取访问令牌，仅向 Google 发送凭据。
+
+#### 服务账号与 OIDC
+
+在 Google Cloud 项目启用 Chrome Web Store API 和 IAM Service Account Credentials API。按[官方说明](https://developer.chrome.com/docs/webstore/service-accounts)将服务账号邮箱关联至对应发布者。
+
+按 [Google Cloud 部署流水线指南](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) 配置 GitHub OIDC 与 Workload Identity Federation。仅将该服务账号的 `roles/iam.workloadIdentityUser` 授予此仓库的联合身份。当前仓库可采用下列条件，另在 GitHub 限制创建和移动 `v*` 标签的权限。
 
 ```text
 assertion.repository_id == '1437405474' &&
 assertion.repository_owner_id == '61349137' &&
 assertion.job_workflow_ref == 'ceastld/omnitrigger-browser/.github/workflows/chrome-web-store.yml@' + assertion.ref &&
-((assertion.event_name == 'push' && assertion.ref.startsWith('refs/tags/v')) ||
+((assertion.event_name == 'push' && (assertion.ref.startsWith('refs/tags/v') || assertion.ref == 'refs/heads/main')) ||
  (assertion.event_name == 'workflow_dispatch' && assertion.ref == 'refs/heads/main'))
 ```
 
-5. 在 [Actions 仓库变量](https://github.com/ceastld/omnitrigger-browser/settings/variables/actions) 填写以下三项。工作流使用短期令牌，不需要保存服务账号私钥或个人刷新令牌。
+使用此方式时填写以下三个变量。若设置了任一 OIDC 专用变量，必须补齐另一项，工作流不会自动改用个人刷新令牌。
 
 | 变量 | 内容 |
 | --- | --- |
@@ -86,13 +96,15 @@ assertion.job_workflow_ref == 'ceastld/omnitrigger-browser/.github/workflows/chr
 
 ### 发布与补发
 
-推送匹配版本的标签后，检查、打包和 GitHub 发布全部成功才调用[商店工作流](../.github/workflows/chrome-web-store.yml)。普通分支检查和手动构建不会提交商店。工作流重新下载公开资产，核对 GitHub 摘要、发行清单、ZIP 中的版本、公钥和商店图标，自动发布时再核对上游作业输出的 SHA-256。
+检查、打包和 GitHub 发布全部成功才调用[商店工作流](../.github/workflows/chrome-web-store.yml)。普通分支检查和手动构建不会提交商店。工作流重新下载公开资产，核对 GitHub 摘要、发行清单、ZIP 中的版本、公钥和商店图标，自动发布时再核对上游作业输出的 SHA-256。
 
-三项变量全部为空时，自动流程会在摘要中提示“未提交商店”。部分配置缺失或显式补发缺少授权时会失败。首次设置完成后，可从 `main` 选择已发布且带图标的标签单独补发，无需重新创建 GitHub Release。
+真实提交缺少授权时会明确失败，已经公开的 GitHub Release 保留。收到 HTTP 403 或 404 时，核对发布者是否拥有这个条目、首次上传是否完成、商店 ID 是否和本机连接器一致。配置完成后可从 `main` 单独补发，无需重建 GitHub Release。
 
 ```powershell
 # 只核对发行包和配置，不取得 Google 令牌。
 gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.6 -f dry_run=true
+# 只读检查 Google 授权和目标条目，优先于 dry_run，不上传。
+gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.6 -f check_access=true
 # 真实上传并提交审核。
 gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.6 -f dry_run=false
 ```

@@ -56,17 +56,27 @@ $message = "已验证 $tag 的 $fileName，SHA-256 为 $sha。"
 Write-Output $message
 $message >> $env:GITHUB_STEP_SUMMARY
 "sha256=$sha" >> $env:GITHUB_OUTPUT
-$keys = @('CWS_PUBLISHER_ID', 'CWS_SERVICE_ACCOUNT', 'CWS_WORKLOAD_IDENTITY_PROVIDER')
-$missing = @($keys | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) })
-if ($missing.Count) {
-    $reason = "未提交商店。缺少仓库变量 $($missing -join '、')。配置后可在 main 单独补发 $tag。"
-    $reason >> $env:GITHUB_STEP_SUMMARY
-    if ($env:DRY_RUN -ne 'true' -and ($env:GITHUB_EVENT_NAME -ne 'push' -or $missing.Count -ne $keys.Count)) {
-        throw $reason
-    }
-    Write-Output "::warning::$reason"
-} elseif ($env:DRY_RUN -eq 'true') {
-    '仅校验。商店变量齐全，未请求 Google 令牌或提交。' >> $env:GITHUB_STEP_SUMMARY
+# 这里只接收凭据是否存在的标志，不让下载发行包的进程接触 OAuth 凭据。
+$oauth = @(@($env:HAS_CLIENT_ID, $env:HAS_CLIENT_SECRET, $env:HAS_REFRESH_TOKEN) | Where-Object { $_ -eq 'true' })
+$oidc = @(@($env:CWS_SERVICE_ACCOUNT, $env:CWS_WORKLOAD_IDENTITY_PROVIDER) | Where-Object { $_ })
+$operation = if ($env:CHECK_ACCESS -eq 'true') { 'check' }
+             elseif ($env:GITHUB_EVENT_NAME -eq 'push' -or $env:DRY_RUN -eq 'false') { 'submit' }
+             else { 'dry' }
+if ($oidc.Count -eq 2) {
+    $auth = 'oidc'
+} elseif ($oidc.Count -eq 0 -and $oauth.Count -eq 3) {
+    $auth = 'oauth'
 } else {
-    'submit=true' >> $env:GITHUB_OUTPUT
+    $auth = $null
+}
+if (!$auth -or !$env:CWS_PUBLISHER_ID) {
+    $reason = '未提交商店。请核对 CWS_PUBLISHER_ID 和完整的 OAuth 或 OIDC 配置。'
+    $reason >> $env:GITHUB_STEP_SUMMARY
+    if ($operation -ne 'dry') { throw $reason }
+    Write-Output "::warning::$reason"
+} elseif ($operation -eq 'dry') {
+    "仅校验。$auth 配置齐全，未请求 Google 令牌或提交。" >> $env:GITHUB_STEP_SUMMARY
+} else {
+    "auth=$auth" >> $env:GITHUB_OUTPUT
+    "operation=$operation" >> $env:GITHUB_OUTPUT
 }

@@ -19,6 +19,10 @@ on:
         description: 仅核对发行包和配置，不调用商店 API
         type: boolean
         default: true
+      check_access:
+        description: 只读检查 Google 授权和目标商店条目，优先于上述选项，不上传
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,9 +36,10 @@ jobs:
     name: 校验已发布的扩展并提交审核
     if: >-
       github.repository == 'ceastld/omnitrigger-browser' &&
-      ((github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name == inputs.tag) ||
+      ((github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name == inputs.tag))) ||
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
+    environment: chrome-web-store
     timeout-minutes: 10
     permissions:
       contents: read
@@ -56,10 +61,14 @@ jobs:
           CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
           CWS_SERVICE_ACCOUNT: ${{ vars.CWS_SERVICE_ACCOUNT }}
           CWS_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.CWS_WORKLOAD_IDENTITY_PROVIDER }}
+          HAS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID != '' }}
+          HAS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET != '' }}
+          HAS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN != '' }}
           DRY_RUN: ${{ inputs.dry_run }}
+          CHECK_ACCESS: ${{ inputs.check_access }}
         run: ./scripts/prepare-store.ps1
       - name: 用 GitHub OIDC 换取短期商店令牌
-        if: steps.package.outputs.submit == 'true'
+        if: steps.package.outputs.auth == 'oidc'
         id: auth
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
@@ -70,10 +79,15 @@ jobs:
           access_token_lifetime: 600s
           create_credentials_file: false
           export_environment_variables: false
-      - name: 提交审核，通过后自动发布
-        if: steps.package.outputs.submit == 'true'
+      - name: 核对商店身份，按请求检查或提交
+        if: steps.package.outputs.auth == 'oidc' || steps.package.outputs.auth == 'oauth'
         env:
           CWS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CWS_CLIENT_ID: ${{ steps.package.outputs.auth == 'oauth' && secrets.CWS_CLIENT_ID || '' }}
+          CWS_CLIENT_SECRET: ${{ steps.package.outputs.auth == 'oauth' && secrets.CWS_CLIENT_SECRET || '' }}
+          CWS_REFRESH_TOKEN: ${{ steps.package.outputs.auth == 'oauth' && secrets.CWS_REFRESH_TOKEN || '' }}
+          CWS_AUTH: ${{ steps.package.outputs.auth }}
+          CWS_OPERATION: ${{ steps.package.outputs.operation }}
           CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
           RELEASE_TAG: ${{ inputs.tag }}
           EXTENSION_SHA256: ${{ steps.package.outputs.sha256 }}

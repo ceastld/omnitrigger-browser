@@ -2,6 +2,8 @@ name: 发布扩展与连接器
 
 on:
   push:
+    branches: [main]
+    paths: ['extension/manifest.json']
     tags: ['v*']
   workflow_dispatch:
 
@@ -53,7 +55,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $version = @($metadata.packages | Where-Object name -eq 'omnitrigger-browser')[0].version
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw '不支持的发行版本。' }
-          if ($env:RELEASE_EVENT -eq 'push' -and $env:RELEASE_REF -cne "v$version") { throw 'Git 标签必须与 Cargo / 扩展版本一致。' }
+          if ($env:RELEASE_EVENT -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'tag' -and $env:RELEASE_REF -cne "v$version") { throw 'Git 标签必须与 Cargo / 扩展版本一致。' }
           $commit = (& git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[a-f0-9]{40}$') { throw '无法确定实际构建提交。' }
           "commit=$commit" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
@@ -90,7 +92,7 @@ jobs:
     needs: package
     outputs:
       extension_sha256: ${{ steps.release.outputs.extension_sha256 }}
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: windows-2022
     timeout-minutes: 10
     permissions:
@@ -108,7 +110,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: v${{ needs.package.outputs.version }}
           EXPECTED_COMMIT: ${{ needs.package.outputs.commit }}
           EXPECTED_VERSION: ${{ needs.package.outputs.version }}
           EXPECTED_EXTENSION_ID: ${{ needs.package.outputs.extensionId }}
@@ -154,6 +156,16 @@ jobs:
             }
             throw 'Release 查询超过分页上限，无法确认无同名草稿，停止发布。'
           }
+          function Test-NewMainVersion {
+            if ($env:EXPECTED_COMMIT -notmatch '^[a-f0-9]{40}$' -or $env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') { throw '发行身份无效。' }
+            $existing = Read-GitHubApi "repos/$env:GH_REPO/git/ref/tags/$env:RELEASE_TAG"
+            if ($existing.Status -eq 200) { return $false }
+            $latest = Read-GitHubApi "repos/$env:GH_REPO/git/ref/heads/main"
+            if ($latest.Status -ne 200 -or $latest.Body.object.sha -cne $env:EXPECTED_COMMIT) {
+              throw 'main 已变化，停止为旧提交创建标签。'
+            }
+            return $true
+          }
           $manifest = Get-Content -Raw -LiteralPath release-assets/release-manifest.json | ConvertFrom-Json
           if ($manifest.schemaVersion -ne 1 -or $manifest.protocolVersion -ne 1 -or $env:RELEASE_TAG -cne "v$($manifest.version)" -or $manifest.version -cne $env:EXPECTED_VERSION -or $manifest.repository -cne $env:GH_REPO) { throw '发行清单身份不符。' }
           if ($manifest.extensionId -notmatch '^[a-p]{32}$' -or $manifest.extensionId -cne $env:EXPECTED_EXTENSION_ID) { throw '发行清单扩展身份与构建不一致。' }
@@ -163,6 +175,16 @@ jobs:
             if ((Get-Item -LiteralPath $file).Length -ne $entry.sizeBytes -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -cne $entry.sha256) { throw '发行包大小或 SHA-256 不符。' }
             $expected = "https://github.com/$env:GH_REPO/releases/download/$env:RELEASE_TAG/$($entry.fileName)"
             if ($entry.url -cne $expected) { throw '发行包 URL 不符。' }
+          }
+          if ($env:GITHUB_REF -ceq 'refs/heads/main') {
+            if (!(Test-NewMainVersion)) {
+              Write-Output "::notice::$env:RELEASE_TAG 已有标签，跳过 GitHub 和商店发布。"
+              exit 0
+            }
+            Assert-NoRelease
+            # GITHUB_TOKEN 创建的标签不会启动另一次 push 流程，继续发布本次已核验的资产。
+            & gh api --method POST "repos/$env:GH_REPO/git/refs" -f "ref=refs/tags/$env:RELEASE_TAG" -f "sha=$env:EXPECTED_COMMIT" --silent
+            if ($LASTEXITCODE -ne 0) { throw '创建发行标签失败，未覆盖已有标签。' }
           }
           Assert-TagCommit
           Assert-NoRelease
@@ -192,11 +214,12 @@ jobs:
 
   store:
     name: 提交商店
-    needs: publish
+    needs: [package, publish]
+    if: needs.publish.outputs.extension_sha256 != ''
     uses: ./.github/workflows/chrome-web-store.yml
     permissions:
       contents: read
       id-token: write
     with:
-      tag: ${{ github.ref_name }}
+      tag: v${{ needs.package.outputs.version }}
       expected_sha256: ${{ needs.publish.outputs.extension_sha256 }}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { publishExtension } from '../scripts/chrome-web-store.mjs';
+import { publishExtension, storeAccessToken } from '../scripts/chrome-web-store.mjs';
 import { readExtensionIdentity } from '../scripts/extension-identity.mjs';
 
 const { extensionId: itemId } = readExtensionIdentity();
@@ -13,6 +13,35 @@ const uploaded = { uploadState: 'SUCCEEDED', crxVersion: config.version };
 const revision = (state, crxVersion = config.version) => ({ state, distributionChannels: [{ crxVersion }] });
 const waiting = { submittedItemRevisionStatus: revision('PENDING_REVIEW') };
 const live = { publishedItemRevisionStatus: revision('PUBLISHED') };
+
+const oauth = { CWS_AUTH: 'oauth', CWS_CLIENT_ID: 'example-client', CWS_CLIENT_SECRET: 'example-secret', CWS_REFRESH_TOKEN: 'example-refresh' };
+
+test('OAuth 只向 Google 刷新一次令牌，无授权时不发请求，OIDC 不回退到 OAuth', async () => {
+  let requests = 0;
+  const request = async (url, init) => {
+    requests++;
+    assert.equal(url, 'https://oauth2.googleapis.com/token');
+    assert.equal(init.method, 'POST');
+    assert.equal(init.redirect, 'error');
+    assert.deepEqual(Object.fromEntries(init.body), {
+      grant_type: 'refresh_token', client_id: oauth.CWS_CLIENT_ID,
+      client_secret: oauth.CWS_CLIENT_SECRET, refresh_token: oauth.CWS_REFRESH_TOKEN,
+    });
+    return Response.json({ access_token: 'temporary' });
+  };
+  assert.equal(await storeAccessToken(oauth, request), 'temporary');
+  assert.equal(await storeAccessToken({ CWS_AUTH: 'oidc', CWS_ACCESS_TOKEN: 'oidc' }, request), 'oidc');
+  await assert.rejects(storeAccessToken({ ...oauth, CWS_CLIENT_ID: '' }, request), /缺少/);
+  await assert.rejects(storeAccessToken({ ...oauth, CWS_AUTH: 'oidc' }, request), /缺少/);
+  assert.equal(requests, 1);
+});
+
+test('OAuth 失败不输出响应体和凭据，不返回空令牌', async () => {
+  const request = async () => Response.json(oauth, { status: 400 });
+  await assert.rejects(storeAccessToken(oauth, request), error =>
+    /HTTP 400/.test(error.message) && !error.message.includes('example-'));
+  await assert.rejects(storeAccessToken(oauth, async () => Response.json({})), /未返回访问令牌/);
+});
 
 function harness(...messages) {
   const calls = [];
@@ -36,6 +65,17 @@ function harness(...messages) {
   };
   return { calls, run: (overrides = {}) => publishExtension({ ...config, ...overrides }, send, async () => {}) };
 }
+
+test('只读检查仅查询受固定公钥约束的扩展，拒绝其他条目和无权限响应', async () => {
+  for (const reply of [{}, { itemId: 'b'.repeat(32) }, { publicKey: 'YQ==' }, new Response('private', { status: 403 })]) {
+    const h = harness(reply);
+    const result = h.run({ checkAccess: true });
+    if (reply instanceof Response) await assert.rejects(result, e => /HTTP 403/.test(e.message) && !e.message.includes('private'));
+    else if (Object.keys(reply).length) await assert.rejects(result, /身份/);
+    else assert.match(await result, /未上传或提交/);
+    assert.deepEqual(h.calls, ['fetchStatus']);
+  }
+});
 
 test('直接上传成功后只提交一次，并读回审核中的准确版本', async () => {
   const h = harness({ publishedItemRevisionStatus: revision('PUBLISHED', '0.2.9') }, uploaded,
