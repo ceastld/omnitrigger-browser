@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { RpcSession, resolveChromeMethod, serializeJson, MAX_FRAME_BYTES } from '../rpc.mjs';
 
 const sessionId = 'session-test';
@@ -18,6 +19,41 @@ test('getTree and search preserve owner, argument array and original result', as
   assert.deepEqual(h.messages[0].value, tree);
   await h.call('bookmarks.search', [{ query: 'Rust' }]);
   assert.equal(h.messages[1].value[0].title, '中文');
+});
+
+test('标签组和窗口按原始参数转发，允许查询无痕授权但不授予它', async () => {
+  const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  assert.equal(manifest.incognito, 'spanning');
+  assert.ok(manifest.permissions.includes('tabs'));
+  assert.ok(manifest.permissions.includes('tabGroups'));
+  assert.ok(!manifest.permissions.includes('windows'));
+  assert.equal(manifest.host_permissions, undefined);
+
+  const group = { id: 5, windowId: 7, title: '文档' };
+  const window = { id: 7, type: 'normal', incognito: true };
+  const calls = [
+    ['tabGroups.query', [{ windowId: 7 }], [group]],
+    ['tabGroups.get', [5], group],
+    ['tabGroups.update', [5, { title: '文档' }], group],
+    ['tabGroups.move', [5, { index: -1 }], group],
+    ['windows.getAll', [{ windowTypes: ['normal'] }], [window]],
+    ['windows.create', [{ incognito: true, url: 'https://example.test/' }], undefined],
+    ['extension.isAllowedIncognitoAccess', [], false],
+  ];
+  for (const [method, args, reply] of calls) {
+    const [name, key] = method.split('.');
+    const owner = { async [key](...actual) {
+      assert.equal(this, owner);
+      assert.deepEqual(actual, args);
+      return reply;
+    } };
+    const h = harness({ [name]: owner });
+    await h.call(method, args);
+    assert.equal(h.messages.length, 1);
+    assert.equal(h.messages[0].ok, true, method);
+    assert.equal(h.messages[0].has_value, reply !== undefined);
+    assert.deepEqual(h.messages[0].value, reply);
+  }
 });
 
 test('bookmark icons accept headerless PNGs and omit the Chromium fallback', async t => {

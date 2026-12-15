@@ -27,6 +27,8 @@ test('worker bootstrap attaches disconnect listeners before storage writes and c
   };
   globalThis.chrome = {
     runtime, bookmarks: { getTree: async () => [] },
+    tabGroups: { query: async () => [] },
+    extension: { isAllowedIncognitoAccess: async () => false },
     storage: {
       local: { async get(defaults) { return { ...defaults, ...stored }; }, async set(values) { Object.assign(stored, values); } },
       session: { async set(value) {
@@ -44,6 +46,9 @@ test('worker bootstrap attaches disconnect listeners before storage writes and c
   assert.equal(hello.role, 'extension');
   assert.equal(hello.browser_instance_id, stored.browserInstanceId);
   assert.ok(hello.capabilities.methods.includes('bookmarks.getTree'));
+  assert.ok(hello.capabilities.methods.includes('tabGroups.query'));
+  assert.ok(!hello.capabilities.methods.includes('tabGroups.move'));
+  assert.ok(hello.capabilities.methods.includes('extension.isAllowedIncognitoAccess'));
   assert.equal(hello.capabilities.methods.includes('history.search'), false);
 
   function settings(message) {

@@ -282,6 +282,8 @@ summary::after {
 
 .panel-content { padding: 10px 12px 12px; }
 
+#incognito-note, #incognito-settings { margin-top: 8px; }
+
 .hint, .feedback {
   color: var(--muted);
   font-size: 12px;

@@ -29,7 +29,7 @@ try {
 
 ClipHost 的「超级菜单 → 书签 → 扩展安装指南」指向本节。请使用 **0.1.1 或更新的扩展**读取书签和网站图标。
 
-1. 从 [OmniTrigger Browser 0.1.4](https://github.com/ceastld/omnitrigger-browser/releases/tag/v0.1.4) 下载 **OmniTrigger-Browser-Extension-0.1.4.zip**，解压到准备长期保留的本机目录。在要读取书签的 Chrome 配置里打开「管理扩展程序」，启用「开发者模式」，用「加载已解压的扩展程序」选择包含 manifest.json 的目录。已加载旧版解压扩展时，可以将新版文件解压到原目录后点击该扩展的「重新加载」。扩展使用固定 ID。
+1. 从 [OmniTrigger Browser 0.1.5](https://github.com/ceastld/omnitrigger-browser/releases/tag/v0.1.5) 下载 **OmniTrigger-Browser-Extension-0.1.5.zip**，解压到准备长期保留的本机目录。在要连接的 Chrome 配置里打开「管理扩展程序」，启用「开发者模式」，用「加载已解压的扩展程序」选择包含 manifest.json 的目录。已加载旧版解压扩展时，可以将新版文件解压到原目录后点击该扩展的「重新加载」。扩展使用固定 ID。
 2. 启动本机连接器。已在 OmniTrigger 动作库安装并启动「浏览器连接器」的用户可以直接复用。独立使用 ClipHost 时，在同一 Release 下载并完整解压 Windows 连接器 ZIP，在解压目录打开 PowerShell，执行：
 
    ~~~powershell
@@ -42,6 +42,14 @@ ClipHost 的「超级菜单 → 书签 → 扩展安装指南」指向本节。�
 3. 回到 ClipHost，重新打开「超级菜单 → 书签」。同时连接多个浏览器配置时，在书签齿轮菜单选择来源。
 
 扩展通过 Chrome 读取当前配置的书签树和本地缓存的网站图标。已有缓存可离线读取，缺失图标时显示通用书签图标。连接器包内含程序、SDK、注册脚本和许可，无需安装 Rust 或 Node。发行包校验与下载契约见[发布说明](docs/RELEASING.md)。
+
+## 标签页、标签组与无痕窗口
+
+从 0.1.5 起，扩展声明 `tabs` 和 `tabGroups` 权限。连接的本机应用可以读取标签页网址和标题，使用 `tabs.group` 和 `tabs.ungroup` 管理分组，使用 `tabGroups.query/get/update/move` 查找、修改和移动标签组。查询、创建和聚焦窗口使用 `windows.*`，Chrome 不需要单独的 `windows` 权限。升级时如 Chrome 提示新增访问权限，请核对后确认。
+
+默认情况下，本机应用可以请求新建无痕窗口，但看不到其中的标签页，也无法复用已有无痕窗口。若希望复用，请在扩展弹窗展开「标签页、标签组与窗口」，点击「打开扩展设置」，在 Chrome 详情页开启「在无痕模式下启用」。该开关由 Chrome 管理。打开后，同一个本机连接也可以读取无痕标签页的网址和标题以及操作无痕窗口。可随时在原处关闭，切换时扩展会重新连接。
+
+开发者可用 `extension.isAllowedIncognitoAccess` 查询授权状态。调用 `windows.create` 时可传入 `{ incognito: true, url }`。若 Chrome 未返回窗口对象，请勿重试创建。企业策略也可能禁止使用无痕模式。
 
 ## 从源码运行
 
@@ -87,7 +95,7 @@ JS SDK 也支持 `connect({ profile, pipe, configPath, timeoutMs })`，详见 [S
 
 桥接服务退出后需要重新启动；扩展会退避重连。每次重新连接产生新会话，正在等待的调用失败，不自动重放。已进入 Chrome 的操作不能由本地超时或取消回滚，断线后的修改结果可能未知。
 
-读取书签需要 `bookmarks` 权限，首版扩展同时声明 `nativeMessaging`、`storage` 和 `alarms`；不注入网页，不需要所有站点访问权。示例中的 API 是真实调用，修改类 API 会实际改变所选 profile 数据。
+书签和已缓存的网站图标使用 `bookmarks` 和 `favicon`。扩展还使用 `nativeMessaging`、`storage` 和 `alarms` 维持本机连接，不注入网页，不请求所有站点访问权。示例中的 API 是真实调用，修改类 API 会实际改变所选 profile 数据。
 
 卸载前关闭服务并停用扩展连接，再执行：
 

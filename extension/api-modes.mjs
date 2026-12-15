@@ -5,6 +5,8 @@ const namespaces = {
   bookmarks: 'create get getChildren getRecent getSubTree getTree move remove removeTree search update',
   tabs: 'captureVisibleTab create detectLanguage discard duplicate get getCurrent getZoom getZoomSettings goBack goForward group highlight move query reload remove sendMessage setZoom setZoomSettings ungroup update',
   windows: 'create get getAll getCurrent getLastFocused remove update',
+  tabGroups: 'get move query update',
+  extension: 'isAllowedIncognitoAccess',
   permissions: 'contains getAll remove request',
   history: 'addUrl deleteAll deleteRange deleteUrl getVisits search',
   sessions: 'getDevices getRecentlyClosed restore',

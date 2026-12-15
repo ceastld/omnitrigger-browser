@@ -12,6 +12,30 @@ let savedName = '';
 
 document.querySelector('#extension-id').textContent = chrome.runtime.id;
 
+const incognitoStatus = document.querySelector('#incognito-status');
+const incognitoNote = document.querySelector('#incognito-note');
+async function showIncognitoAccess() {
+  try {
+    const allowed = await chrome.extension.isAllowedIncognitoAccess();
+    incognitoStatus.textContent = allowed ? '已允许无痕访问' : '无痕访问未开启';
+    incognitoNote.textContent = allowed
+      ? '本机应用也能读取无痕标签页的网址和标题，并复用已有无痕窗口。可在扩展设置中关闭。'
+      : '如需复用已有无痕窗口，请在扩展设置中开启“在无痕模式下启用”。开启后，本机应用也能读取无痕标签页的网址和标题。';
+  } catch {
+    incognitoStatus.textContent = '无痕状态未知';
+    incognitoNote.textContent = '请在扩展设置中查看无痕访问权限。';
+  }
+}
+
+document.querySelector('#incognito-settings').addEventListener('click', async () => {
+  try {
+    await chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
+  } catch {
+    incognitoNote.textContent = '请打开 chrome://extensions，进入 OmniTrigger Browser 的详情页。';
+  }
+});
+void showIncognitoAccess();
+
 const connectionViews = {
   connected: ['已连接', 'ClipHost 和 OmniTrigger 可以使用此浏览器。'],
   connecting: ['连接中', '正在连接本机 Windows 连接器。'],
