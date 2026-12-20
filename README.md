@@ -27,7 +27,7 @@ try {
 
 ## 下载与插件安装
 
-[OmniTrigger Browser 隐私政策](https://ceastld.github.io/omnitrigger/browser-privacy/)说明了数据在浏览器和本机程序之间的流向及控制方式。
+[OmniTrigger Browser 隐私政策](https://ceastld.github.io/reflex/browser-privacy/)说明了数据在浏览器和本机程序之间的流向及控制方式。
 
 ClipHost 的「超级菜单 → 书签 → 扩展安装指南」指向本节。请使用 **0.1.1 或更新的扩展**读取书签和网站图标。
 

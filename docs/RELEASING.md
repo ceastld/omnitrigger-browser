@@ -117,4 +117,4 @@ gh workflow run chrome-web-store.yml --ref main -f tag=v0.1.8 -f dry_run=false
 
 ### 下架条目的修复
 
-正常发布遇到下架状态会停止。先在原条目核查违规原因，完成修复后，在受限发布环境临时设置变量 `CWS_RECOVERY_TAG` 为确切的修复标签（如 `v0.1.8`）。该版本仅在原条目已下架且公钥一致时上传修复草稿，不自动送审。上传完成后移除变量，核对后台版本、[隐私政策](https://ceastld.github.io/omnitrigger/browser-privacy/)和权限说明，再通过原条目提请审核。其他版本仍使用正常发布流程。
+正常发布遇到下架状态会停止。先在原条目核查违规原因，完成修复后，在受限发布环境临时设置变量 `CWS_RECOVERY_TAG` 为确切的修复标签（如 `v0.1.8`）。该版本仅在原条目已下架且公钥一致时上传修复草稿，不自动送审。上传完成后移除变量，核对后台版本、[隐私政策](https://ceastld.github.io/reflex/browser-privacy/)和权限说明，再通过原条目提请审核。其他版本仍使用正常发布流程。

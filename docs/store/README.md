@@ -9,7 +9,7 @@
 - [128 像素图标](../../extension/icons/128.png)已包含在扩展包中。
 - [浅色截图](tabs-1280x800.png)和[深色截图](bookmarks-1280x800.png)使用扩展弹窗、示例连接状态和通用浏览器名称生成，均为 1280 × 800。
 - [小型宣传图](promo-440x280.png)为 440 × 280。
-- [隐私说明](https://ceastld.github.io/omnitrigger/browser-privacy/)与[支持入口](https://github.com/ceastld/omnitrigger-browser/issues)。
+- [隐私说明](https://ceastld.github.io/reflex/browser-privacy/)与[支持入口](https://github.com/ceastld/omnitrigger-browser/issues)。
 
 ## 商店描述
 
