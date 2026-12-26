@@ -1,6 +1,6 @@
 {
-  "name": "@omnitrigger/browser",
-  "version": "0.1.8",
+  "name": "@reflex/browser",
+  "version": "0.1.9",
   "private": true,
   "type": "module",
   "license": "MIT",

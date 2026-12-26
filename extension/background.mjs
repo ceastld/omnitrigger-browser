@@ -9,11 +9,14 @@ let connecting;
 let retryTimer;
 let failures = 0;
 let generation = 0;
+let settingsWrites = 0;
 let status = { state: 'disconnected', message: '正在准备连接。' };
 
 async function publish(next) {
   status = { ...next, updated_at: Date.now() };
-  await chrome.storage.session.set({ bridgeStatus: status });
+  // The popup can still query the in-memory status if the cache is unavailable.
+  try { await chrome.storage.session.set({ bridgeStatus: status }); }
+  catch (error) { console.warn('无法缓存浏览器连接状态。', error); }
 }
 
 function scheduleReconnect() {
@@ -25,20 +28,20 @@ function scheduleReconnect() {
 }
 
 async function connectIfEnabled() {
-  if (nativePort || connecting) return connecting;
+  if (nativePort || connecting || settingsWrites) return connecting;
   const attemptGeneration = generation;
   connecting = (async () => {
-    const settings = await chrome.storage.local.get({ bridgeEnabled: true, browserInstanceId: '', browserName: 'Chrome' });
-    if (attemptGeneration !== generation) return;
-    if (!settings.bridgeEnabled) { await publish({ state: 'disabled', message: '连接已停用。' }); return; }
-    if (!settings.browserInstanceId) {
-      settings.browserInstanceId = crypto.randomUUID();
-      await chrome.storage.local.set({ browserInstanceId: settings.browserInstanceId });
-    }
-    if (attemptGeneration !== generation) return;
-    const sessionId = crypto.randomUUID();
     let endConnection;
     try {
+      const settings = await chrome.storage.local.get({ bridgeEnabled: true, browserInstanceId: '', browserName: 'Chrome' });
+      if (attemptGeneration !== generation) return;
+      if (!settings.bridgeEnabled) { void publish({ state: 'disabled', message: '连接已停用。' }); return; }
+      if (!settings.browserInstanceId) {
+        settings.browserInstanceId = crypto.randomUUID();
+        await chrome.storage.local.set({ browserInstanceId: settings.browserInstanceId });
+      }
+      if (attemptGeneration !== generation) return;
+      const sessionId = crypto.randomUUID();
       const port = chrome.runtime.connectNative(HOST);
       nativePort = port;
       const session = new RpcSession({ chromeApi: chrome, sessionId, browserInstanceId: settings.browserInstanceId, send: message => port.postMessage(message) });
@@ -93,20 +96,34 @@ async function connectIfEnabled() {
       port.postMessage({ v: 1, type: 'hello', role: 'extension', browser_instance_id: settings.browserInstanceId, session_id: sessionId, name: settings.browserName,
         capabilities: { methods, api_modes: API_MODES, max_frame_bytes: 262144, max_result_bytes: 33554432, events: false } });
     } catch (error) {
+      if (attemptGeneration !== generation) return;
       const message = String(error?.message ?? error);
       if (endConnection) endConnection(message, { close: true });
       else {
-        await publish({ state: 'disconnected', message });
         scheduleReconnect();
+        void publish({ state: 'disconnected', message });
       }
     }
   })();
   try { await connecting; } finally { connecting = undefined; }
 }
 
-async function setEnabled(enabled) {
+// Invalidate older reads and keep timers from starting one with stale preferences.
+async function saveSettings(values) {
   generation++;
-  await chrome.storage.local.set({ bridgeEnabled: enabled });
+  settingsWrites++;
+  try {
+    await chrome.storage.local.set(values);
+  } catch (error) {
+    if (!nativePort) scheduleReconnect();
+    throw error;
+  } finally {
+    settingsWrites--;
+  }
+}
+
+async function setEnabled(enabled) {
+  await saveSettings({ bridgeEnabled: enabled });
   if (!enabled) {
     closeConnection?.();
     clearTimeout(retryTimer);
@@ -125,11 +142,21 @@ chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === RETRY_ALARM) voi
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || sender.tab) return false;
   (async () => {
-    if (message?.type === 'bridge.status') return { status, settings: await chrome.storage.local.get({ bridgeEnabled: true, browserName: 'Chrome' }) };
+    if (message?.type === 'bridge.status') {
+      const settings = await chrome.storage.local.get({ bridgeEnabled: true, browserName: 'Chrome' });
+      return { status, settings };
+    }
+    if (message?.type === 'bridge.reconnect') {
+      // Never resume a paused profile, interrupt an active RPC, or replay it.
+      if (status.state === 'disconnected' || status.state === 'error') {
+        clearTimeout(retryTimer);
+        await connectIfEnabled();
+      }
+      return { status };
+    }
     if (message?.type === 'bridge.enable' && typeof message.enabled === 'boolean') { await setEnabled(message.enabled); return { status }; }
     if (message?.type === 'bridge.rename' && typeof message.name === 'string' && message.name.trim() && message.name.length <= 80) {
-      generation++;
-      await chrome.storage.local.set({ browserName: message.name.trim() });
+      await saveSettings({ browserName: message.name.trim() });
       closeConnection?.();
       await connecting;
       await connectIfEnabled();

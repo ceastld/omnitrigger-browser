@@ -1,11 +1,11 @@
 [package]
-name = "omnitrigger-browser"
-version = "0.1.8"
+name = "reflex-browser"
+version = "0.1.9"
 edition = "2021"
 rust-version = "1.90"
 license = "MIT"
 publish = false
-description = "本地到 Chrome 扩展的通用 API 桥接"
+description = "Reflex Browser · Chrome 扩展与 Windows 本机连接器"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -3,7 +3,6 @@ name: 发布扩展与连接器
 on:
   push:
     branches: [main]
-    paths: ['extension/manifest.json']
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -20,15 +19,64 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    name: 确定扩展发行版本
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: 比较上次发行内容，必要时递增补丁版本
+        id: plan
+        shell: bash
+        run: |
+          version=$(node scripts/release-version.mjs)
+          if [[ -z "$version" ]]; then
+            echo '扩展内容没有变化，跳过发行。' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! git diff --quiet; then
+            git add -- extension/manifest.json sdk-js/package.json Cargo.toml Cargo.lock third-party/index.json
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "chore(release): 同步扩展与连接器版本 $version"
+            echo 'bumped=true' >> "$GITHUB_OUTPUT"
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: 快进更新 main，继续检查同一提交
+        if: steps.plan.outputs.bumped == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git push origin HEAD:refs/heads/main
+
   verify:
-    if: github.event_name == 'push' || !inputs.check_store_tag
+    needs: version
+    if: >-
+      !cancelled() &&
+      ((needs.version.result == 'success' && needs.version.outputs.commit != '') ||
+       (github.event_name == 'push' && github.ref_type == 'tag') ||
+       (github.event_name == 'workflow_dispatch' && !inputs.check_store_tag))
     uses: ./.github/workflows/ci.yml
+    with:
+      commit: ${{ needs.version.outputs.commit || github.sha }}
     permissions:
       contents: read
 
   package:
     name: Windows x64 发行产物
-    needs: verify
+    needs: [version, verify]
+    if: "!cancelled() && needs.verify.result == 'success'"
     runs-on: windows-2022
     timeout-minutes: 30
     outputs:
@@ -41,6 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ needs.version.outputs.commit || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -59,7 +108,7 @@ jobs:
         run: |
           $metadata = cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $version = @($metadata.packages | Where-Object name -eq 'omnitrigger-browser')[0].version
+          $version = @($metadata.packages | Where-Object name -eq 'reflex-browser')[0].version
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw '不支持的发行版本。' }
           if ($env:RELEASE_EVENT -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'tag' -and $env:RELEASE_REF -cne "v$version") { throw 'Git 标签必须与 Cargo / 扩展版本一致。' }
           $commit = (& git rev-parse HEAD).Trim()
@@ -84,10 +133,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: omnitrigger-browser-release
+          name: reflex-browser-release
           path: |
             dist/OmniTrigger-Browser-Connector-*-windows-x86_64.zip
-            dist/OmniTrigger-Browser-Extension-*.zip
+            dist/Reflex-Browser-Extension-*.zip
             dist/release-manifest.json
             dist/SHA256SUMS.txt
           if-no-files-found: error
@@ -98,7 +147,9 @@ jobs:
     needs: package
     outputs:
       extension_sha256: ${{ steps.release.outputs.extension_sha256 }}
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    if: >-
+      !cancelled() && needs.package.result == 'success' && github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: windows-2022
     timeout-minutes: 10
     permissions:
@@ -109,7 +160,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: omnitrigger-browser-release
+          name: reflex-browser-release
           path: release-assets
       - name: 核验标签身份、上传草稿并校验后公开
         id: release
@@ -195,17 +246,17 @@ jobs:
           Assert-TagCommit
           Assert-NoRelease
           $notes = @"
-          本地 Chrome API 桥接开发预览版。
+          Reflex Browser 扩展与 Windows 本机连接器预览版。
 
-          - Chrome 商店提交使用同一份扩展 ZIP，审核进度以商店后台为准。
-          - Windows x64 连接器由 OmniTrigger 插件入口按需安装，或按包内 README 手动注册。
+          - [Chrome 应用商店](https://chromewebstore.google.com/detail/$($manifest.extensionId)) 使用同一份扩展 ZIP，审核期间可能仍显示上一版本。
+          - Windows x64 连接器由 Reflex 的扩展入口按需安装，或按包内 README 手动注册。
           - release-manifest.json 提供版本、协议、下载地址、大小与 SHA-256；SHA256SUMS.txt 供独立核验。
           - 程序未经代码签名；事件订阅与 callback-only API 尚未实现。
           "@
           $notes | Set-Content -LiteralPath release-notes.md -Encoding utf8NoBOM
           $assets = @(Get-ChildItem -LiteralPath release-assets -File | ForEach-Object FullName)
           if ($assets.Count -ne 4) { throw '发行产物数不符。' }
-          & gh release create $env:RELEASE_TAG @assets --repo $env:GH_REPO --verify-tag --draft --prerelease --latest=false --title "OmniTrigger Browser $($manifest.version)" --notes-file release-notes.md
+          & gh release create $env:RELEASE_TAG @assets --repo $env:GH_REPO --verify-tag --draft --prerelease --latest=false --title "Reflex Browser $($manifest.version)" --notes-file release-notes.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & gh release download $env:RELEASE_TAG --repo $env:GH_REPO --dir verified-assets
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,22 +1,22 @@
 {
   "manifest_version": 3,
   "minimum_chrome_version": "120",
-  "name": "OmniTrigger Browser",
-  "version": "0.1.8",
+  "name": "Reflex Browser",
+  "version": "0.1.9",
   "icons": {
     "16": "icons/16.png",
     "32": "icons/32.png",
     "48": "icons/48.png",
     "128": "icons/128.png"
   },
-  "description": "连接本机应用，管理 Chrome 标签页、标签组、窗口和书签。",
+  "description": "在无痕窗口打开当前网页、复制链接，连接 Reflex 和 EaClip 管理 Chrome 标签页、标签组、窗口和书签。",
   "background": {
     "service_worker": "background.mjs",
     "type": "module"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "OmniTrigger Browser 连接"
+    "default_title": "Reflex Browser"
   },
   "permissions": [
     "nativeMessaging",

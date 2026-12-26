@@ -1,6 +1,8 @@
-# OmniTrigger Browser
+# Reflex Browser
 
-本地调用 Chrome API 的 Windows 开发原型。扩展执行真实 `chrome.*`，本地通过持久连接取得原始结果；首先打通书签读取，不依赖 OmniTrigger 动作 UI。
+Reflex Browser 连接 Chrome 与本机应用。点击工具栏图标，可以查看当前网页、复制完整链接或保留原标签并在无痕窗口中打开。以上操作无需启动 Windows 连接器。
+
+在 Reflex 或 EaClip 里操作浏览器时，先[安装扩展并启动连接器](#下载与插件安装)。本机程序通过持久连接调用扩展声明的 `chrome.*` 接口。以下示例读取书签。
 
 ```javascript
 import { connect } from './sdk-js/index.mjs';
@@ -27,14 +29,10 @@ try {
 
 ## 下载与插件安装
 
-[OmniTrigger Browser 隐私政策](https://ceastld.github.io/reflex/browser-privacy/)说明了数据在浏览器和本机程序之间的流向及控制方式。
-
-ClipHost 的「超级菜单 → 书签 → 扩展安装指南」指向本节。请使用 **0.1.1 或更新的扩展**读取书签和网站图标。
-
-1. 从 [OmniTrigger Browser 0.1.8](https://github.com/ceastld/omnitrigger-browser/releases/tag/v0.1.8) 下载 **OmniTrigger-Browser-Extension-0.1.8.zip**，解压到准备长期保留的本机目录。在要连接的 Chrome 配置里打开「管理扩展程序」，启用「开发者模式」，用「加载已解压的扩展程序」选择包含 manifest.json 的目录。从 0.1.7 起，解压版和商店版共用固定 ID。0.1.6 及以前的解压版使用另一 ID，升级时请先停用旧版，将新版解压到新目录后单独加载。请勿同时启用两份扩展。
-   在普通网页点击扩展图标，可查看当前标签页的标题、域名和标签组，点击「在无痕窗口打开当前页」可保留原标签并重新打开网址。这个入口不依赖本机连接器。复用已有无痕窗口需要在 Chrome 中单独允许无痕访问。
-
-2. 启动本机连接器。使用 OmniTrigger 时请升级到 0.3.7 或更高版本，在动作库安装并启动「浏览器连接器」。旧的默认注册会在启动时添加商店版 ID。独立使用 ClipHost 时，在同一 Release 下载并完整解压 Windows 连接器 ZIP，在解压目录打开 PowerShell，执行：
+1. 从 [Chrome 应用商店](https://chromewebstore.google.com/detail/ocebifdpabhodfndkajodapkkacfapcc)安装。Reflex Browser 原名 OmniTrigger Browser，商店条目和扩展 ID 保持不变。新版审核期间，商店仍提供已通过审核的版本。
+2. 已从商店安装的用户可跳过此步。开发预览可从 [GitHub Releases](https://github.com/ceastld/omnitrigger-browser/releases) 下载 `Reflex-Browser-Extension-<版本>.zip` 并解压，在 `chrome://extensions` 启用开发者模式，点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的目录。已有相同 ID 的解压版请更新原目录并重新加载。0.1.6 及之前的解压版应先停用。
+3. 打开普通 HTTP 或 HTTPS 网页，点击 Reflex Browser。可以直接「复制链接」或「在无痕窗口打开」。如果页面在预览后发生变化，请重新读取，并核对标题和域名后再操作。
+4. 在 Reflex 的「扩展」中安装并启动「浏览器连接器」。如果单独使用 EaClip，可从同一 Release 下载 Windows 连接器 ZIP，完整解压后在该目录打开 PowerShell，执行以下命令。
 
    ~~~powershell
    $id = (Get-Content -Raw .\connector.json | ConvertFrom-Json).extensionId
@@ -42,16 +40,16 @@ ClipHost 的「超级菜单 → 书签 → 扩展安装指南」指向本节。�
    & "$env:LOCALAPPDATA\OmniTriggerBrowser\omnitrigger-browser.exe" serve
    ~~~
 
-   保持连接器运行。点击 Chrome 工具栏中的「OmniTrigger Browser 连接」，确认弹窗显示「已连接」。首次安装后也可重新加载扩展，让它立即重连。
-3. 回到 ClipHost，重新打开「超级菜单 → 书签」。同时连接多个浏览器配置时，在书签齿轮菜单选择来源。
+5. 保持连接器运行，打开弹窗确认「已连接」。扩展会自动重试，也可点击「重连」。若显示「已暂停」，需要手动恢复。连接后可以回到 EaClip 的「超级菜单 → 书签」选择来源。
+6. 同时使用多个 Chrome 配置时，在「连接设置」里为每个配置起一个容易区分的名称。改名会重建已启用的连接。扩展 ID 在同一处可复制，它与本机选择浏览器配置使用的 `browser_instance_id` 不同。
 
-扩展通过 Chrome 读取当前配置的书签树和本地缓存的网站图标。已有缓存可离线读取，缺失图标时显示通用书签图标。连接器包内含程序、SDK、注册脚本和许可，无需安装 Rust 或 Node。发行包校验与下载契约见[发布说明](docs/RELEASING.md)。
+[隐私说明](docs/PRIVACY.md)介绍了数据流向和控制方式。连接器包内含程序、SDK、注册脚本和许可，无需安装 Rust 或 Node。发行包校验和下载契约见[发布说明](docs/RELEASING.md)。
 
 ## 标签页、标签组与无痕窗口
 
 从 0.1.5 起，扩展声明 `tabs` 和 `tabGroups` 权限。连接的本机应用可以读取标签页网址和标题，使用 `tabs.group` 和 `tabs.ungroup` 管理分组，使用 `tabGroups.query/get/update/move` 查找、修改和移动标签组。查询、创建和聚焦窗口使用 `windows.*`，Chrome 不需要单独的 `windows` 权限。升级时如 Chrome 提示新增访问权限，请核对后确认。
 
-默认情况下，本机应用可以请求新建无痕窗口，但看不到其中的标签页，也无法复用已有无痕窗口。若希望复用，请在扩展弹窗展开「标签页、标签组与窗口」，点击「打开扩展设置」，在 Chrome 详情页开启「在无痕模式下启用」。该开关由 Chrome 管理。打开后，同一个本机连接也可以读取无痕标签页的网址和标题以及操作无痕窗口。可随时在原处关闭，切换时扩展会重新连接。
+默认情况下，本机应用可以请求新建无痕窗口，但看不到其中的标签页，也无法复用已有无痕窗口。若希望复用，请在扩展弹窗展开「权限与隐私」，点击「打开扩展设置」，在 Chrome 详情页开启「在无痕模式下启用」。该开关由 Chrome 管理。打开后，同一个本机连接也可以读取无痕标签页的网址和标题以及操作无痕窗口。可随时在原处关闭，切换时扩展会重新连接。
 
 开发者可用 `extension.isAllowedIncognitoAccess` 查询授权状态。调用 `windows.create` 时可传入 `{ incognito: true, url }`。若 Chrome 未返回窗口对象，请勿重试创建。企业策略也可能禁止使用无痕模式。
 
@@ -75,7 +73,7 @@ ClipHost 的「超级菜单 → 书签 → 扩展安装指南」指向本节。�
 
    脚本构建并复制程序到 `%LOCALAPPDATA%\OmniTriggerBrowser`，写入自身 HKCU 注册项与 `connection.json`。不要求管理员权限；更新时先关闭旧桥接服务和扩展连接。`-SkipBuild` 仅使用本仓 `target\debug` 已构建产物。
 
-4. 保持桥接服务运行，再重新加载扩展或在扩展弹窗启用连接：
+4. 保持桥接服务运行，再重新加载扩展或在扩展弹窗恢复连接：
 
    ```powershell
    & "$env:LOCALAPPDATA\OmniTriggerBrowser\omnitrigger-browser.exe" serve
@@ -92,6 +90,23 @@ ClipHost 的「超级菜单 → 书签 → 扩展安装指南」指向本节。�
 完整结果以 JSON 输出到 stdout，诊断和错误走 stderr；可通过 PowerShell 保存结果文件。多个 profile 同时连接时，使用 `--profile <browser_instance_id>`；省略时返回目标不明确，不猜测。`--pipe` 用于显式选择测试或开发服务，`--timeout-ms` 默认 10000，最高 60000。
 
 JS SDK 也支持 `connect({ profile, pipe, configPath, timeoutMs })`，详见 [SDK 说明](sdk-js/README.md)。Rust 可通过本 crate 的 `client::BrowserClient` 连接；当前 Rust 客户端每个连接顺序调用，JS 客户端支持并发。
+
+## 验证弹窗
+
+`node --test extension/tests/*.test.mjs tests/*.test.mjs` 运行扩展、SDK 和桥接测试。请先执行 `cargo build --locked`，以便集成测试能找到本次构建的桥接程序。
+
+还可以在独立的 Chromium 配置下打开真正的工具栏弹窗。此项检查使用模拟本机端口、剪贴板及无痕创建回执，测试页面由本机拦截提供。截图写入 `.local/popup-check`，测试代码和 Playwright 不进入扩展 ZIP。
+
+```powershell
+npm install --prefix .local --no-save --ignore-scripts playwright-core@1.60.0
+node .local/node_modules/playwright-core/cli.js install chromium
+$env:NODE_PATH = (Resolve-Path .local/node_modules).Path
+node tests/popup.browser.mjs
+```
+
+## 兼容性
+
+Rust 包名为 `reflex-browser`，JS SDK 为 `@reflex/browser`。旧版 Rust 客户端在切换到新提交时可以继续使用依赖名 `omnitrigger-browser`，同时在依赖项中指定 `package = "reflex-browser"`。已锁定旧提交的项目不受影响。现有连接器的可执行文件、注册名、存储键、安装路径和通信协议均保持不变。
 
 ## 运行边界
 

@@ -78,6 +78,18 @@ test('只读检查仅查询受固定公钥约束的扩展，拒绝其他条目�
   }
 });
 
+test('只读检查区分当前版、待审版与测试版，仅输出已知状态和数字版本', async () => {
+  const h = harness({ publishedItemRevisionStatus: revision('PUBLISHED', '0.2.9'), ...waiting });
+  assert.match(await h.run({ checkAccess: true }), /已发布 0\.2\.9.*审核中 0\.2\.10/);
+  assert.deepEqual(h.calls, ['fetchStatus']);
+  const testers = harness({ publishedItemRevisionStatus: revision('PUBLISHED_TO_TESTERS') });
+  assert.match(await testers.run(), /仅测试人员.*未重复/);
+  const unknown = harness({ submittedItemRevisionStatus: revision('unexpected response') });
+  assert.doesNotMatch(await unknown.run({ checkAccess: true }), /unexpected response/);
+  const invalid = harness({ submittedItemRevisionStatus: revision('PENDING_REVIEW', 'secret') });
+  await assert.rejects(invalid.run({ checkAccess: true }), /版本格式无效/);
+});
+
 test('下架条目可只读核验，修复仅上传更高版本的草稿，绝不自动送审', async () => {
   const { key: publicKey } = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
   const removed = { takenDown: true, publicKey, publishedItemRevisionStatus: revision('PUBLISHED', '0.1.0') };

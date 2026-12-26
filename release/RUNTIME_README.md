@@ -1,12 +1,12 @@
-# OmniTrigger Browser 连接器
+# Reflex Browser 连接器
 
 Windows x64 开发预览版，提供本地到 Chrome 扩展的通用 API RPC。
 
-## 从 OmniTrigger 安装
+## 从 Reflex 安装
 
-优先在 OmniTrigger 动作库的“浏览器连接器”入口安装。该入口下载并校验固定版本连接器，配置 Native Host 注册与本机连接；浏览器扩展需要在 Chrome 中另行安装。
+优先在 Reflex 的「扩展」中安装「浏览器连接器」。该入口下载并校验固定版本连接器，配置 Native Host 注册与本机连接；浏览器扩展需要在 Chrome 中另行安装。
 
-连接器与扩展分别发布。扩展 ZIP 解压后可在 `chrome://extensions` 开发者模式中“加载已解压的扩展程序”；普通网页不能自动、静默安装 Chrome 扩展。Chrome Web Store 上架尚未配置，不把 GitHub ZIP 当成商店安装。
+连接器与扩展分别发布。扩展 ZIP 解压后可在 `chrome://extensions` 开发者模式中“加载已解压的扩展程序”；普通网页不能自动、静默安装 Chrome 扩展。从 Chrome 应用商店安装的扩展请通过原条目更新。
 
 ## 手动注册
 
@@ -18,7 +18,7 @@ $id = (Get-Content -Raw .\connector.json | ConvertFrom-Json).extensionId
 & "$env:LOCALAPPDATA\OmniTriggerBrowser\omnitrigger-browser.exe" serve
 ```
 
-发布包中的脚本自动识别本机程序，无需 Cargo；默认复制到 `%LOCALAPPDATA%\OmniTriggerBrowser`，也可通过 `-InstallDirectory` 指定普通本地目录。不要求管理员权限，不修改浏览器书签。若同名 Native Host 已由 OmniTrigger 或另一目录安装，脚本拒绝覆盖，应先在对应安装入口移除。也可先不填扩展 ID 安装文件，之后通过 CLI 的 `register --extension-id` 完成注册。
+发布包中的脚本自动识别本机程序，无需 Cargo；默认复制到 `%LOCALAPPDATA%\OmniTriggerBrowser`，也可通过 `-InstallDirectory` 指定普通本地目录。不要求管理员权限，不修改浏览器书签。若同名 Native Host 已由 Reflex 或另一目录安装，脚本拒绝覆盖，应先在对应安装入口移除。也可先不填扩展 ID 安装文件，之后通过 CLI 的 `register --extension-id` 完成注册。
 
 另开终端执行：
 

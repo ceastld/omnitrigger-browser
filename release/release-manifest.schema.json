@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "OmniTrigger Browser release manifest v1",
+  "title": "Reflex Browser release manifest v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "version", "protocolVersion", "repository", "extensionId", "artifacts"],

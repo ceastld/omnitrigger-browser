@@ -43,6 +43,20 @@ function versions(revision) {
   return channels.map(channel => versionNumber(channel.crxVersion));
 }
 
+function describeRevision(revision) {
+  if (!revision) return '无';
+  const states = new Map([
+    ['PUBLISHED', '已发布'], ['PUBLISHED_TO_TESTERS', '仅测试人员'],
+    ['PENDING_REVIEW', '审核中'], ['STAGED', '待发布'],
+    ['REJECTED', '已拒绝'], ['CANCELLED', '已取消'],
+  ]);
+  const label = states.get(revision.state) ?? '状态未知';
+  if (!revision.distributionChannels?.length) return label;
+  versions(revision); // 只输出经过校验的版本号，避免将原始 API 响应写入日志。
+  const numbers = new Set(revision.distributionChannels.map(channel => channel.crxVersion));
+  return label + ' ' + [...numbers].join('、');
+}
+
 export async function publishExtension({ publisher, token, version, zip, sha256, checkAccess = false, recoveryDraft = false }, request = fetch, sleep = delay) {
   const { extensionId, publicKeySha256 } = readExtensionIdentity();
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(publisher ?? '') || !token) throw Error('缺少有效的发布者身份或商店授权。');
@@ -74,8 +88,12 @@ export async function publishExtension({ publisher, token, version, zip, sha256,
       throw Error('商店公钥与 Native Host 绑定的扩展身份不符。');
     }
   }
-  if (checkAccess) return '已确认商店条目读取权限及扩展身份，未上传或提交。' +
-    (before.takenDown ? '条目已下架，须在后台修正后重新送审。' : '');
+  if (checkAccess) {
+    const verified = '已确认商店条目读取权限及扩展身份，未上传或提交。';
+    if (before.takenDown) return verified + '条目已下架，须在后台修正后重新送审。';
+    return verified + '当前版本（' + describeRevision(before.publishedItemRevisionStatus) +
+      '），提交版本（' + describeRevision(before.submittedItemRevisionStatus) + '）。';
+  }
   if (recoveryDraft) {
     if (before.takenDown !== true || !before.publicKey) throw Error('修复草稿仅用于已核对商店公钥的下架条目。');
   } else if (before.takenDown) {
@@ -87,7 +105,9 @@ export async function publishExtension({ publisher, token, version, zip, sha256,
     const current = versions(live);
     if (current.some(v => v > target)) throw Error('商店已有更高版本，拒绝降级。');
     if (recoveryDraft && current.includes(target)) throw Error('修复草稿须使用比下架版本更高的版本号。');
-    if (published.has(live.state) && current.includes(target)) return '该版本已经发布，未重复上传。';
+    if (published.has(live.state) && current.includes(target)) {
+      return '该版本' + describeRevision(live) + '，未重复上传。';
+    }
   }
   const pending = before.submittedItemRevisionStatus;
   if (pending && !['REJECTED', 'CANCELLED'].includes(pending.state)) {
@@ -134,13 +154,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!/^v\d+\.\d+\.\d+$/.test(env.RELEASE_TAG)) throw Error('发行标签无效。');
     if (!['check', 'submit'].includes(env.CWS_OPERATION)) throw Error('必须明确指定商店操作。');
     const version = env.RELEASE_TAG.slice(1);
-    const zip = readFileSync(join(env.RUNNER_TEMP, 'chrome-store', `OmniTrigger-Browser-Extension-${version}.zip`));
+    const zip = readFileSync(join(env.RUNNER_TEMP, 'chrome-store', 'extension.zip'));
     const result = await publishExtension({
       publisher: env.CWS_PUBLISHER_ID, token: await storeAccessToken(env), version, zip,
       sha256: env.EXTENSION_SHA256, checkAccess: env.CWS_OPERATION === 'check',
       recoveryDraft: env.CWS_RECOVERY_TAG === env.RELEASE_TAG,
     });
-    const message = `OmniTrigger Browser v${version}：${result}`;
+    const message = `Reflex Browser v${version}：${result}`;
     console.log(message);
     appendFileSync(env.GITHUB_STEP_SUMMARY, message + '\n');
   } catch (error) {

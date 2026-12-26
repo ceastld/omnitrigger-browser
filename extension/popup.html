@@ -3,72 +3,125 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OmniTrigger Browser</title>
+  <title>Reflex Browser</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header class="brand">
-    <span class="brand-mark" aria-hidden="true"><span></span></span>
-    <h1>OmniTrigger Browser</h1>
-    <a class="help" href="https://github.com/ceastld/omnitrigger-browser#%E4%B8%8B%E8%BD%BD%E4%B8%8E%E6%8F%92%E4%BB%B6%E5%AE%89%E8%A3%85" target="_blank" rel="noopener noreferrer">安装指南</a>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8z"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6m10-2A8 8 0 0 0 5 8m-1 5a8 8 0 0 0 15 3"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="private" viewBox="0 0 24 24"><path d="M2 11h20M5 11l3-8 4 1 4-1 3 8m-9 6q2-2 4 0"/><circle cx="6.5" cy="17" r="3.5"/><circle cx="17.5" cy="17" r="3.5"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="m9 15 6-6m-4-2 2.5-2.5a4.25 4.25 0 0 1 6 6L17 13m-4 4-2.5 2.5a4.25 4.25 0 0 1-6-6L7 11"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="settings" viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="14" cy="17" r="2.5"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM8 12l3 3 5-6"/></symbol>
+  </svg>
+
+  <header>
+    <img src="icons/48.png" alt="" width="34" height="34">
+    <h1>Reflex <span>Browser</span></h1>
+    <a href="https://github.com/ceastld/omnitrigger-browser#下载与插件安装" target="_blank" rel="noopener noreferrer">
+      安装指南<svg aria-hidden="true"><use href="#external"/></svg>
+    </a>
   </header>
 
   <main>
-    <section class="connection" aria-labelledby="state">
-      <div class="connection-heading">
-        <h2 id="state" data-state="loading">正在读取</h2>
-        <button id="toggle" type="button" disabled>暂停连接</button>
+    <section id="connection" data-state="loading" aria-labelledby="state">
+      <div class="connection-row">
+        <h2 id="state" role="status">正在读取</h2>
+        <div class="buttons">
+          <button id="retry" type="button" hidden>
+            <svg aria-hidden="true"><use href="#refresh"/></svg><span>重连</span>
+          </button>
+          <button id="toggle" type="button" disabled>
+            <svg aria-hidden="true"><use href="#pause"/></svg><span>暂停连接</span>
+          </button>
+        </div>
       </div>
-      <p id="status" role="status">正在读取本机连接状态…</p>
+      <p id="status">正在读取本机连接状态…</p>
+      <details id="diagnostics" hidden>
+        <summary>查看连接详情</summary>
+        <p id="diagnostic" dir="auto"></p>
+      </details>
+      <p class="feedback" id="connection-result" role="status"></p>
     </section>
 
-    <section class="panel current" aria-label="当前标签页">
-      <p id="page-title" dir="auto">正在读取当前标签页…</p>
-      <p id="page-site" class="hint" dir="auto"></p>
-      <button type="button" id="open-private" disabled>在无痕窗口打开当前页</button>
+    <section class="current" aria-labelledby="current-label">
+      <div class="section-line">
+        <h2 id="current-label">当前标签页</h2>
+        <span id="group" dir="auto" hidden></span>
+      </div>
+      <div class="page">
+        <div class="favicon" aria-hidden="true">
+          <svg><use href="#globe"/></svg>
+          <img id="favicon" width="22" height="22" alt="" hidden>
+        </div>
+        <div class="page-text">
+          <p id="page-title" dir="auto">正在读取当前标签页…</p>
+          <p id="page-site" dir="auto"></p>
+        </div>
+      </div>
+      <div class="actions" id="actions" hidden>
+        <button type="button" class="primary" id="open-private">
+          <svg aria-hidden="true"><use href="#private"/></svg>在无痕窗口打开
+        </button>
+        <button type="button" id="copy-link" aria-label="复制链接">
+          <svg aria-hidden="true"><use href="#link"/></svg><span aria-live="polite">复制链接</span>
+        </button>
+      </div>
+      <button type="button" id="reload-page" hidden>重新读取当前页</button>
       <p id="page-result" class="feedback" role="status"></p>
     </section>
 
     <div class="panels">
-      <details class="panel">
+      <details name="preferences" id="profile">
         <summary>
-          <span>标签页、标签组与窗口</span>
-          <span id="incognito-status" class="panel-meta">正在读取</span>
+          <svg aria-hidden="true"><use href="#settings"/></svg>
+          连接设置
+          <span id="profile-name" class="meta" dir="auto"></span>
+          <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
         </summary>
-        <div class="panel-content">
-          <p class="hint">连接的本机应用可以读取标签页网址和标题，管理标签组与窗口。</p>
-          <p class="hint" id="incognito-note"></p>
-          <button type="button" id="incognito-settings">打开扩展设置</button>
-        </div>
-      </details>
-
-      <details class="panel">
-        <summary>
-          <span>书签与网站图标</span>
-          <span class="panel-meta">默认授权</span>
-        </summary>
-        <div class="panel-content">
-          <p class="hint">连接后，ClipHost 和 OmniTrigger 可以读取书签和浏览器已缓存的网站图标。已有缓存可以离线读取。</p>
-        </div>
-      </details>
-
-      <details class="panel">
-        <summary>
-          <span>连接设置</span>
-          <span id="profile-name" class="panel-meta"></span>
-        </summary>
-        <form id="connection-settings" class="panel-content">
+        <form id="connection-settings">
           <label for="name">浏览器名称</label>
-          <div class="name-field">
-            <input id="name" maxlength="80" autocomplete="off" required>
-            <button id="save" type="submit">保存</button>
+          <div class="field">
+            <input id="name" maxlength="80" autocomplete="off" placeholder="例如，工作用 Chrome" required disabled>
+            <button id="save" type="submit" class="primary" disabled>保存</button>
+          </div>
+          <p class="hint">用于在多个浏览器配置间选择。改名后会重新连接。</p>
+          <div class="identity">
+            <span>扩展 ID</span>
+            <code id="extension-id"></code>
+            <button type="button" id="copy-id" title="复制扩展 ID" aria-label="复制扩展 ID">
+              <svg aria-hidden="true"><use href="#copy"/></svg>
+            </button>
           </div>
           <p id="settings-note" class="feedback" role="status"></p>
-          <p class="extension-identity"><span>扩展 ID</span><code id="extension-id"></code></p>
         </form>
+      </details>
+      <details name="preferences" id="permissions">
+        <summary>
+          <svg aria-hidden="true"><use href="#shield"/></svg>
+          权限与隐私
+          <span id="incognito-status" class="meta">正在读取</span>
+          <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+        </summary>
+        <div class="access">
+          <p>连接后，本机应用可以读取网页标题、网址、书签和缓存的网站图标，管理标签页、标签组、窗口和书签。</p>
+          <p id="incognito-note"></p>
+          <button type="button" id="incognito-settings">打开扩展设置<svg aria-hidden="true"><use href="#external"/></svg></button>
+        </div>
       </details>
     </div>
   </main>
+
+  <footer>
+    <span id="version"></span>
+    <a href="https://ceastld.github.io/reflex/browser-privacy/" target="_blank" rel="noopener noreferrer">隐私说明<svg aria-hidden="true"><use href="#external"/></svg></a>
+  </footer>
   <script type="module" src="popup.mjs"></script>
 </body>
 </html>

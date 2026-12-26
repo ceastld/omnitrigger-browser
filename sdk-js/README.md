@@ -1,4 +1,4 @@
-# JavaScript 客户端
+# Reflex Browser JavaScript 客户端
 
 原生 Node.js ESM 客户端，无 npm 依赖。通过本机 IPC 把方法路径和参数发送给 Chrome 扩展；这不是浏览器环境中的 `chrome` 对象。
 

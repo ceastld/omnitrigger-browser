@@ -4,7 +4,6 @@ $tag = $env:RELEASE_TAG
 if ($tag -cnotmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw '需要三段数字版本标签。' }
 $version = $tag.Substring(1)
 $repo = 'ceastld/omnitrigger-browser'
-$fileName = "OmniTrigger-Browser-Extension-$version.zip"
 $expected = $env:EXPECTED_SHA256
 if ($env:GITHUB_EVENT_NAME -eq 'push' -and $expected -cnotmatch '^[a-f0-9]{64}$') {
     throw '缺少 GitHub 发布作业核验过的扩展摘要。'
@@ -15,6 +14,11 @@ $release = gh api "repos/$repo/releases/tags/$tag" | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $release.draft -or !$release.published_at -or $release.tag_name -cne $tag) {
     throw '找不到已公开的指定版本。'
 }
+# Older releases use the original file prefix. Accept exactly one known name.
+$names = @("Reflex-Browser-Extension-$version.zip", "OmniTrigger-Browser-Extension-$version.zip")
+$candidates = @($release.assets | Where-Object { $_.name -cin $names })
+if ($candidates.Count -ne 1) { throw '找不到唯一的浏览器扩展 ZIP。' }
+$fileName = $candidates[0].name
 $out = Join-Path $env:RUNNER_TEMP 'chrome-store'
 $null = New-Item -ItemType Directory -Path $out
 gh release download $tag --repo $repo --pattern $fileName --pattern 'release-manifest.json' --dir $out
@@ -52,6 +56,7 @@ try {
     }
 } finally { $archive.Dispose() }
 
+Copy-Item -LiteralPath $zip.FullName -Destination (Join-Path $out 'extension.zip') -ErrorAction Stop
 $message = "已验证 $tag 的 $fileName，SHA-256 为 $sha。"
 Write-Output $message
 $message >> $env:GITHUB_STEP_SUMMARY

@@ -98,8 +98,20 @@ async function workerWithoutHandshake(t, options = {}) {
   globalThis.chrome = {
     runtime, bookmarks: { getTree: async () => [] },
     storage: {
-      local: { get: async defaults => ({ ...defaults, ...stored }), set: async values => Object.assign(stored, values) },
-      session: { set: async value => states.push(value.bridgeStatus) },
+      local: {
+        async get(defaults) {
+          await options.beforeRead?.();
+          return { ...defaults, ...stored };
+        },
+        async set(values) {
+          await options.beforeWrite?.(values);
+          Object.assign(stored, values);
+        },
+      },
+      session: { async set(value) {
+        await options.beforePublish?.();
+        states.push(value.bridgeStatus);
+      } },
     },
     alarms: { onAlarm: new Event(), create: async (name, details) => alarms.push([name, details]), clear: async () => true },
   };
@@ -115,7 +127,7 @@ async function workerWithoutHandshake(t, options = {}) {
   const flush = () => new Promise(resolve => setImmediate(resolve));
   await import(`../background.mjs?lifecycle-regression=${++attempt}`);
   await flush();
-  return { ports, states, alarms, runtime, flush, timers,
+  return { ports, states, alarms, runtime, flush, timers, stored, settings,
     async fire(delay) {
       const timer = [...timers].find(timer => timer.delay === delay);
       assert.ok(timer, `Expected a ${delay} ms timer`);
@@ -125,6 +137,122 @@ async function workerWithoutHandshake(t, options = {}) {
     },
   };
 }
+
+test('temporary settings and identity failures back off without opening an unregistered port', async t => {
+  let reads = 0;
+  let writes = 0;
+  const h = await workerWithoutHandshake(t, {
+    beforeRead() { if (++reads === 1) throw new Error('读取设置失败'); },
+    beforeWrite(values) { if (values.browserInstanceId && ++writes === 1) throw new Error('保存标识失败'); },
+  });
+  assert.equal(h.ports.length, 0);
+  assert.equal(h.states.at(-1)?.message, '读取设置失败');
+  await h.fire(1000);
+  assert.equal(h.ports.length, 0);
+  assert.equal(h.states.at(-1).message, '保存标识失败');
+  assert.equal(h.alarms.length, 2);
+  await h.fire(2000);
+  assert.equal(h.ports.length, 1);
+  assert.ok(h.stored.browserInstanceId);
+  assert.equal(h.ports[0].messages[0].browser_instance_id, h.stored.browserInstanceId);
+});
+
+test('disabling the bridge cancels a late settings failure without retrying', async t => {
+  let failRead;
+  const h = await workerWithoutHandshake(t, {
+    beforeRead: () => new Promise((_, reject) => { failRead = reject; }),
+  });
+  await h.settings({ type: 'bridge.enable', enabled: false });
+  failRead(new Error('过期的读取失败'));
+  await h.flush();
+  assert.equal(h.states.at(-1).state, 'disabled');
+  assert.equal(h.ports.length + h.timers.size + h.alarms.length, 0);
+});
+
+test('a failed status cache write does not prevent recovery or hide the in-memory status', async t => {
+  let count = 0;
+  const warn = t.mock.method(console, 'warn', () => {});
+  const h = await workerWithoutHandshake(t, {
+    beforeRead() { if (++count === 1) throw new Error('读取设置失败'); },
+    beforePublish() { throw new Error('状态缓存不可用'); },
+  });
+  assert.equal((await h.settings({ type: 'bridge.status' })).status.state, 'disconnected');
+  assert.equal(warn.mock.callCount(), 1);
+  await h.fire(1000);
+  h.ports[0].onMessage.emit({ v: 1, type: 'hello', ok: true });
+  await h.flush();
+  assert.equal((await h.settings({ type: 'bridge.status' })).status.state, 'connected');
+});
+
+test('retry does not wait for the previous status cache write', async t => {
+  let finish;
+  let reads = 0;
+  const h = await workerWithoutHandshake(t, {
+    beforeRead() { if (++reads === 1) throw new Error('读取设置失败'); },
+    beforePublish() { if (!finish) return new Promise(resolve => { finish = resolve; }); },
+  });
+  await h.fire(1000);
+  finish();
+  assert.equal(h.ports.length, 1);
+});
+
+test('a scheduled retry cannot connect while a disable request is being saved', async t => {
+  let finish;
+  const h = await workerWithoutHandshake(t, {
+    beforeWrite(values) {
+      if (values.bridgeEnabled === false && !finish) return new Promise(resolve => { finish = resolve; });
+    },
+  });
+  h.ports[0].onDisconnect.emit();
+  const disabling = h.settings({ type: 'bridge.enable', enabled: false });
+  await h.fire(1000);
+  finish();
+  await disabling;
+  assert.equal(h.ports.length, 1);
+  assert.equal(h.states.at(-1).state, 'disabled');
+  assert.equal(h.timers.size, 0);
+});
+
+test('a rejected preference change does not strand a cancelled startup read', async t => {
+  let finish;
+  let writes = 0;
+  const h = await workerWithoutHandshake(t, {
+    beforeRead() { if (!finish) return new Promise(resolve => { finish = resolve; }); },
+    beforeWrite(values) {
+      if (values.bridgeEnabled === false && ++writes === 1) throw new Error('写入失败');
+    },
+  });
+  const response = await h.settings({ type: 'bridge.enable', enabled: false });
+  assert.equal(response.error, '写入失败');
+  finish();
+  await h.flush();
+  assert.equal(h.ports.length, 0);
+  await h.fire(1000);
+  assert.equal(h.ports.length, 1);
+});
+
+test('手动重连跳过等待，连续点击只发一次握手，不打断已建立的连接', async t => {
+  const h = await workerWithoutHandshake(t);
+  h.ports[0].onDisconnect.emit();
+  await h.flush();
+  assert.equal(h.states.at(-1).state, 'disconnected');
+  await Promise.all([h.settings({ type: 'bridge.reconnect' }), h.settings({ type: 'bridge.reconnect' })]);
+  assert.equal(h.ports.length, 2);
+  assert.equal(h.ports[1].messages.length, 1);
+  assert.equal([...h.timers].some(timer => timer.delay === 1000), false);
+  h.ports[1].onMessage.emit({ v: 1, type: 'hello', ok: true });
+  await h.settings({ type: 'bridge.reconnect' });
+  assert.equal(h.ports.length, 2);
+  assert.equal(h.ports[1].disconnected, undefined);
+});
+
+test('迟到的重连请求不会重新开启已暂停的配置', async t => {
+  const h = await workerWithoutHandshake(t, { stored: { bridgeEnabled: false } });
+  await h.settings({ type: 'bridge.reconnect' });
+  assert.equal(h.ports.length, 0);
+  assert.equal(h.stored.bridgeEnabled, false);
+  assert.equal(h.states.at(-1).state, 'disabled');
+});
 
 test('handshake timeout retries even though local disconnect has no onDisconnect event', async t => {
   const h = await workerWithoutHandshake(t);

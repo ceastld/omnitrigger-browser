@@ -111,7 +111,7 @@ try {
             Atomic-Text $configPath ([ordered]@{ pipe = $Pipe; extension_ids = @($ExtensionId) } | ConvertTo-Json -Depth 5)
             if ($ExtensionId.Count) {
                 Atomic-Text $manifestPath ([ordered]@{
-                    name = 'com.omnitrigger.browser'; description = 'OmniTrigger Browser Native Messaging Host'; path = $hostPath; type = 'stdio'
+                    name = 'com.omnitrigger.browser'; description = 'Reflex Browser Native Messaging Host'; path = $hostPath; type = 'stdio'
                     allowed_origins = @($ExtensionId | ForEach-Object { "chrome-extension://$_/" })
                 } | ConvertTo-Json -Depth 5)
                 $null = New-Item -Path $registryPath -Force

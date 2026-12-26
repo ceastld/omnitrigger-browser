@@ -1,0 +1,15 @@
+[
+  "manifest.json",
+  "identity.json",
+  "background.mjs",
+  "api-modes.mjs",
+  "rpc.mjs",
+  "popup.html",
+  "popup.mjs",
+  "popup.css",
+  "current-tab.mjs",
+  "icons/16.png",
+  "icons/32.png",
+  "icons/48.png",
+  "icons/128.png"
+]

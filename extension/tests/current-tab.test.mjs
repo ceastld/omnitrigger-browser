@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openPrivate, previewPage } from '../current-tab.mjs';
+import { isCurrentPage, openPrivate, previewPage } from '../current-tab.mjs';
 
 const url = 'https://example.org/path?a=1&b=2#anchor';
 const privateWindow = { type: 'normal', incognito: true, id: 3 };
@@ -54,13 +54,25 @@ test('浏览器不返回新无痕窗口时仅说明已请求，不重发', async
 });
 
 test('内置页、凭据、缺少网址、正在导航和已有无痕标签均不打开', async () => {
-  for (const change of [{ url: 'chrome://settings' }, { url: 'file:///test' }, { url: undefined },
+  for (const change of [{ url: 'chrome://settings' }, { url: 'file:///test' }, { url: undefined }, { id: -1 }, { windowId: -1 },
     { url: 'https://user:password@example.org/' }, { incognito: true }, { pendingUrl: 'https://example.com/' }]) {
     const { api, tab, writes } = fixture();
     Object.assign(tab, change);
     const page = await previewPage(api);
     assert.equal(page?.url, undefined);
     assert.equal(await openPrivate(api, page), 'changed');
+    assert.deepEqual(writes, []);
+  }
+});
+
+test('复制前重新确认页面身份，地址、窗口、加载状态和隐私状态变化均拒绝', async () => {
+  for (const update of [{ url: url + '2' }, { id: 6 }, { windowId: 8 }, { incognito: true },
+    { pendingUrl: 'https://example.org/next' }]) {
+    const { api, tab, writes } = fixture();
+    const preview = await previewPage(api);
+    assert.equal(await isCurrentPage(api, preview), true);
+    Object.assign(tab, update);
+    assert.equal(await isCurrentPage(api, preview), false);
     assert.deepEqual(writes, []);
   }
 });

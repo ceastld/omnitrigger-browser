@@ -11,7 +11,7 @@ async fn main() {
 
 #[cfg(windows)]
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
-    use omnitrigger_browser::{config_path, framing, invalid, platform};
+    use reflex_browser::{config_path, framing, invalid, platform};
     use serde_json::Value;
     use std::time::Duration;
     let origin = std::env::args()

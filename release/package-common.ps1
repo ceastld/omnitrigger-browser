@@ -22,7 +22,7 @@ function Assert-LocalPackagePath([string]$Path) {
 function Get-ReleaseVersion([string]$Root) {
     $metadata = & cargo metadata --locked --no-deps --format-version 1 --manifest-path (Join-Path $Root 'Cargo.toml') | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0) { throw '无法读取锁定的 Cargo 包版本。' }
-    $packages = @($metadata.packages | Where-Object name -eq 'omnitrigger-browser')
+    $packages = @($metadata.packages | Where-Object name -eq 'reflex-browser')
     if ($packages.Count -ne 1 -or $packages[0].version -notmatch '^\d+\.\d+\.\d+$') { throw '发行版本必须是 Chrome 可使用的三段数字版本。' }
     return [string]$packages[0].version
 }

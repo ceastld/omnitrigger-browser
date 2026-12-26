@@ -164,6 +164,17 @@ impl State {
             );
             return;
         }
+        let requested = match message.get("browser_instance_id") {
+            None => None,
+            Some(Value::String(id)) if valid_id(id) => Some(id.as_str()),
+            Some(_) => {
+                self.send(
+                    peer,
+                    failure(&original, "invalid_request", "浏览器配置标识无效", false),
+                );
+                return;
+            }
+        };
         if self.pending.len() >= CAPACITY
             || self
                 .pending
@@ -176,13 +187,12 @@ impl State {
             );
             return;
         }
-        let requested = text(&message, "browser_instance_id");
         let matching: Vec<_> = self
             .peers
             .iter()
             .filter(|(_, p)| {
                 p.profile.as_ref().is_some_and(|profile| {
-                    requested.is_empty() || profile["browser_instance_id"] == requested
+                    requested.is_none_or(|id| profile["browser_instance_id"] == id)
                 })
             })
             .map(|(id, _)| *id)
@@ -431,6 +441,32 @@ mod tests {
         .unwrap();
         assert_eq!(client.try_recv().unwrap()["id"], "local");
         assert!(s.pending.is_empty());
+    }
+
+    #[test]
+    fn explicit_invalid_profile_never_falls_back_to_the_only_browser() {
+        let mut s = State::default();
+        let mut client = peer(&mut s, 1, None);
+        let mut extension = peer(&mut s, 2, Some(profile("work")));
+        for (target, code) in [
+            (json!(""), "invalid_request"),
+            (Value::Null, "invalid_request"),
+            (json!(42), "invalid_request"),
+            (json!("界".repeat(43)), "invalid_request"),
+            (json!("personal"), "not_connected"),
+        ] {
+            s.client_message(
+                1,
+                json!({"v":1,"type":"call","id":"x","browser_instance_id":target,
+                    "method":"bookmarks.getTree","args":[]}),
+            );
+            assert!(extension.try_recv().is_err(), "意外派发目标 {target}");
+            assert!(s.pending.is_empty());
+            let reply = client.try_recv().unwrap();
+            assert_eq!(reply["id"], "x");
+            assert_eq!(reply["error"]["code"], code);
+            assert_eq!(reply["error"]["effect_state"], "not_started");
+        }
     }
 
     #[test]
